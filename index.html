@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MESA-11 가전 MES 교육용 PoC</title>
+<meta name="claude:search" content="가상 냉장고 조립공장 한 개 라인을 시뮬레이션하며 MESA-11의 11개 MES 기능을 화면별로 직접 조작해 보는 교육용 PoC 웹앱입니다. 작업지시를 스케줄링·투입하면 8개 공정을 따라 제품이 흐르고, 설비 고장·SOP 인터락·자재 결품·SPC 이상·Lot 추적·OEE가 서로 연동됩니다. 짙은 울트라마린 라인 모니터와 흰 대시보드 화면, 교육 시나리오 카드로 구성된 MES 시뮬레이터이자 스마트팩토리 교육 교재입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecedf5);--mut:light-dark(#5b6070,#9ea2b6);--line:light-dark(#e2e4eb,#272b40);--card:light-dark(#f4f5f8,#15172a);--acc:light-dark(#1d2bd8,#8a93ff);--accbg:light-dark(#e9ebff,#1d2252);--hero:light-dark(#1d2bd8,#121a6b);--ok:light-dark(#0b7a3e,#4fd68c);--warn:light-dark(#a95800,#ffb65a);--bad:light-dark(#c3172b,#ff6f7e);--blk:light-dark(#6d3fc4,#b58cff);--side:light-dark(#14110f,#07080f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0;font-weight:700}
+button,select,input{font:inherit;color:inherit}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+a{color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;background:var(--side);color:#f2f2f7}
+.brand{display:flex;flex-direction:column;margin-inline-end:auto}
+.brand b{font-size:16px}.brand span{font-size:13px;color:#a7aac0}
+.clock{font:600 22px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.clock small{display:block;font:500 12px/1.3 Inter,"Noto Sans KR",sans-serif;color:#a7aac0;letter-spacing:0}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.top button,.top select{min-height:40px;border-radius:8px;border:1px solid #3a3d52;background:#1f2133;color:#f2f2f7;padding:0 12px;cursor:pointer}
+.top #run{background:#4fd68c;color:#0a1a10;border-color:#4fd68c;font-weight:700;min-width:96px}
+.top #run.on{background:#ffb65a;border-color:#ffb65a;color:#241400}
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:calc(100vh - 62px)}
+nav.side{background:var(--side);color:#cfd1e0;padding:12px 10px 24px;position:sticky;top:62px;align-self:start;height:calc(100vh - 62px);overflow-y:auto}
+nav.side a{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:8px;color:inherit;text-decoration:none;font-size:14px}
+nav.side a span{flex:none;width:24px;height:24px;border-radius:6px;display:grid;place-items:center;background:#23263a;font:600 12px Inter,sans-serif}
+nav.side a.on{background:#2a33c9;color:#fff}nav.side a.on span{background:#fff;color:#1d2bd8}
+nav.side a i{margin-inline-start:auto;width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
+nav.side .grp{font-size:12px;color:#7d8099;padding:14px 10px 4px}
+@media(max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}nav.side{position:sticky;top:0;height:auto;display:flex;overflow-x:auto;padding:8px;gap:4px;z-index:15}nav.side a{flex:none}nav.side .grp{display:none}.top{position:static}}
+main{padding:0 0 48px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+</style>
+<header class="top">
+  <div class="brand"><b>MESA-11 가전 MES 교육용 PoC</b><span id="plant">가상 냉장고 조립 1공장 · Line A</span></div>
+  <div class="clock" id="clock">08:00<small>정지</small></div>
+  <div class="ctl">
+    <button id="run" type="button">▶ 가동</button>
+    <select id="speed" aria-label="시뮬레이션 속도"><option value="1">1분/초</option><option value="5">5분/초</option><option value="20">20분/초</option><option value="60">60분/초</option></select>
+    <button id="step" type="button">+10분</button>
+    <button id="io" type="button">저장/불러오기</button>
+    <button id="reset" type="button">초기화</button>
+  </div>
+</header>
+<div class="shell">
+<nav class="side" id="nav" aria-label="MESA-11 기능"></nav>
+
+<style>
+.ph{padding:26px 0 14px}
+.ph-t{display:flex;gap:12px;align-items:center}
+.no{flex:none;display:grid;place-items:center;min-width:40px;height:40px;padding:0 8px;border-radius:10px;background:var(--acc);color:#fff;font:700 16px Inter,sans-serif}
+.ph h1{font-size:clamp(24px,3.4vw,34px)}
+.ph .en{color:var(--mut);font-size:14px;font-weight:500;margin-inline-start:4px}
+.find{font-size:17px;margin:10px 0 0;max-width:70ch}
+.edu{border:1px solid var(--line);border-radius:12px;background:var(--accbg);padding:12px 14px;margin:6px 0 18px}
+.edu-h{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.edu-h b{color:var(--acc);flex:none}.edu-h span{flex:1 1 300px}
+.edu-h button{margin-inline-start:auto}
+.edu-b{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px 22px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.edu-b h3{font-size:14px;color:var(--acc);margin-bottom:6px}
+.edu-b ul{margin:0;padding-inline-start:18px}.edu-b p{margin:0}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:13px;margin:0 4px 4px 0;text-decoration:none;color:var(--ink)}
+a.chip:hover{border-color:var(--acc)}
+.btn{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--acc)}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.s{min-height:34px;padding:0 10px;font-size:13px}
+.btn.d{color:var(--bad)}
+select.in,input.in{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px}
+.blk{margin:22px 0}
+.blk>h2{font-size:19px;margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.blk>h2 small{font-size:13px;font-weight:500;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
+.st::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
+.s-RUN{--c:var(--ok)}.s-IDLE{--c:#9aa0b2}.s-DOWN{--c:var(--bad)}.s-SETUP,.s-PM{--c:var(--warn)}.s-BLOCKED{--c:var(--blk)}.s-NOWORKER,.s-NOMAT,.s-NODOC{--c:var(--bad)}
+.tag{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
+.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.warn{color:var(--warn)}.tag.acc{color:var(--acc)}
+.mut{color:var(--mut)}
+.note{font-size:13px;color:var(--mut)}
+</style>
+<main id="main"><div class="wrap"><div class="ph"><h1>MESA-11 가전 MES 교육용 PoC</h1><p class="find">불러오는 중…</p></div></div></main>
+</div>
+
+<style>
+.hero{background:var(--hero);color:#fff;padding:18px 0 22px}
+.hero h2{font-size:15px;font-weight:600;color:#cdd1ff;margin-bottom:12px}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:12px}
+.stn{position:relative;background:rgba(255,255,255,.1);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.stn-h b{display:block;font:700 13px Inter,sans-serif;color:#cdd1ff}.stn-h span{font-weight:700;font-size:15px}
+.buf{position:relative;display:flex;justify-content:space-between;font-size:12px;color:#dfe2ff;padding:4px 6px;border-radius:6px;background:rgba(0,0,0,.18);overflow:hidden}
+.buf i{position:absolute;left:0;bottom:0;height:3px;background:#ffb65a}
+.eq{background:#fff;color:#14110f;border-radius:9px;padding:8px 9px;display:flex;flex-direction:column;gap:2px;border:2px solid transparent}
+.eq div{display:flex;justify-content:space-between;gap:6px;align-items:center}
+.eq b{font:700 13px Inter,sans-serif}
+.eq em{font-style:normal;font-size:12px;font-weight:700;color:#fff;background:var(--c);padding:1px 7px;border-radius:5px;white-space:nowrap}
+.eq small{font-size:12px;color:#555a6b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eq.s-RUN{--c:#0b8a45}.eq.s-IDLE{--c:#8b90a3}.eq.s-DOWN{--c:#d0172c;border-color:#ff6f7e}.eq.s-SETUP,.eq.s-PM{--c:#b86200}.eq.s-BLOCKED{--c:#6d3fc4}.eq.s-NOWORKER,.eq.s-NOMAT,.eq.s-NODOC{--c:#d0172c;border-color:#ff6f7e}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:12px;color:#dfe2ff}
+.legend .st{font-weight:500;font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
+.kpi{padding:12px 14px;border-radius:12px;background:var(--card)}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi b{display:block;font:700 clamp(24px,3vw,32px)/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums;margin-top:4px}
+.kpi small{font-size:12px;color:var(--mut)}
+.kpi.alert b{color:var(--bad)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.tile{display:block;text-decoration:none;color:var(--ink);padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}
+.tile:hover{border-color:var(--acc)}
+.tile .tn{font:700 12px Inter,sans-serif;color:var(--acc)}
+.tile h3{font-size:16px;margin:2px 0 2px}
+.tile p{margin:0;font-size:13px;color:var(--mut)}
+.tile .tv{margin-top:8px;font-weight:600;font-size:14px}
+.tile.alert{border-color:var(--bad)}.tile.alert .tv{color:var(--bad)}
+.log{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;align-items:center}
+.log time{font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px}
+.log li.bad span{color:var(--bad)}.log li.warn span{color:var(--warn)}.log li.ok span{color:var(--ok)}
+</style>
+
+<style>
+.bar{position:relative;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:5px}
+.bar.ok i{background:var(--ok)}.bar.warn i{background:var(--warn)}.bar.bad i{background:var(--bad)}
+.stackbar{display:flex;height:16px;border-radius:5px;overflow:hidden;background:var(--line)}
+.stackbar i{display:block;height:100%}
+.gantt{display:grid;gap:6px}
+.gr{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:center;font-size:13px}
+.gt{position:relative;height:30px;background:var(--card);border-radius:6px}
+.gb{position:absolute;top:4px;bottom:4px;border-radius:5px;color:#fff;font-size:12px;padding:0 6px;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
+.gs{position:absolute;top:4px;bottom:4px;border-radius:5px;background:repeating-linear-gradient(45deg,var(--warn) 0 4px,transparent 4px 8px);opacity:.7}
+.gd{position:absolute;top:0;bottom:0;width:2px;background:var(--bad)}
+.gax{position:relative;height:18px;font-size:12px;color:var(--mut);margin-inline-start:160px}
+.gax span{position:absolute;transform:translateX(-50%)}
+@media(max-width:600px){.gr{grid-template-columns:92px minmax(0,1fr)}.gax{margin-inline-start:102px}}
+.hb{display:flex;align-items:flex-end;gap:6px;height:160px;padding-top:10px;border-bottom:1px solid var(--line);position:relative}
+.hb div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;font-size:12px}
+.hb div i{display:block;width:100%;max-width:44px;background:var(--acc);border-radius:4px 4px 0 0}
+.hb .tg{position:absolute;left:0;right:0;border-top:2px dashed var(--warn)}
+.hbl{display:flex;gap:6px;font-size:12px;color:var(--mut)}.hbl span{flex:1;text-align:center}
+.mx td,.mx th{text-align:center;padding:6px}
+.mx td.y{color:var(--acc);font-weight:700}
+.arch{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.arch div{padding:10px 12px;border-radius:10px;background:var(--card);font-size:13px}
+.arch b{display:block;font-size:14px}
+.msg{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card);border-radius:10px;padding:10px 12px;max-height:340px;overflow:auto;margin:0}
+.msg div{padding:3px 0;border-bottom:1px dashed var(--line)}
+.tl{list-style:none;margin:0;padding:0;border-inline-start:2px solid var(--line)}
+.tl li{position:relative;padding:6px 0 12px 18px}
+.tl li::before{content:"";position:absolute;left:-7px;top:11px;width:12px;height:12px;border-radius:50%;background:var(--ok)}
+.tl li.ng::before{background:var(--bad)}.tl li.rw::before{background:var(--warn)}
+.tl b{font-size:14px}.tl p{margin:2px 0 0;font-size:13px;color:var(--mut)}
+.sc{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.sc h3{font-size:16px}.sc ol{margin:0;padding-inline-start:20px;font-size:14px}
+.scs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.modal{position:fixed;inset:0;background:rgba(5,6,15,.55);display:grid;place-items:center;z-index:50;padding:16px}
+.modal>div{background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;width:min(720px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.modal textarea{width:100%;min-height:220px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--card);color:var(--ink)}
+.spc{width:100%;height:auto;display:block;background:var(--card);border-radius:10px}
+footer.ft{max-width:1240px;margin:30px auto 0;padding:14px 20px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+</style>
+<div id="modal"></div>
+
+<script>
+{
+/* =====================================================================
+   CONFIG — 교육 과정에 맞게 이 블록만 고치면 공장 기준정보가 바뀝니다.
+   제품(모델별 사이클타임 계수), 라우팅(공정·설비·공정변수 규격),
+   작업자/숙련도, 자재 Lot, 초기 작업지시, 설비 MTBF 등.
+   ===================================================================== */
+const CONFIG={
+  plant:'가상 냉장고 조립 1공장 · Line A',
+  startMin:8*60,               // 시뮬레이션 시작 시각 08:00
+  buf:4,                       // 공정 간 버퍼 용량(대)
+  lineSetup:15,                // 스케줄링 시 모델 교체 셋업(분)
+  pmInt:480, pmDur:25,         // 예방보전 주기(가동분)·소요시간
+  keepUnits:700,               // 이력 보관 대수(브라우저 저장 용량 보호)
+  products:{
+    'RF-850':{name:'4도어 850L',f:1.25,c:'#1d2bd8'},
+    'RF-600':{name:'2도어 600L',f:1.0,c:'#0b8a6a'},
+    'RF-320':{name:'소형 320L',f:0.8,c:'#b5508f'}
+  },
+  ops:[
+    {id:'OP10',name:'캐비닛 성형',ct:4,setup:15,eq:[['PR-101','프레스·벤딩']],p:{n:'성형 압력',u:'ton',nom:250,tol:10,d:0},code:'D10 외관 찍힘'},
+    {id:'OP20',name:'PU 발포',ct:9,setup:10,eq:[['FM-201','발포기 #1'],['FM-202','발포기 #2']],p:{n:'발포 온도',u:'℃',nom:45,tol:3,d:1},code:'D20 발포 미충진'},
+    {id:'OP30',name:'냉동사이클 조립',ct:5,setup:5,mat:'COMP',eq:[['AS-301','사이클 조립셀']],p:{n:'체결 토크',u:'N·m',nom:12,tol:1,d:2},code:'D30 체결 불량'},
+    {id:'OP40',name:'브레이징·진공',ct:4,setup:0,eq:[['VC-401','진공 스테이션']],p:{n:'진공도',u:'Pa',nom:30,tol:15,d:0},code:'D40 리크'},
+    {id:'OP50',name:'냉매 주입',ct:3,setup:3,eq:[['CH-501','냉매 주입기']],p:{n:'R600a 주입량',u:'g',nom:60,tol:2,d:1},code:'D50 주입량 이탈'},
+    {id:'OP60',name:'도어 조립',ct:4,setup:8,mat:'DOOR',eq:[['AS-601','도어 조립셀']],p:{n:'도어 갭',u:'mm',nom:3,tol:0.5,d:2},code:'D60 도어 갭 불량'},
+    {id:'OP70',name:'기능검사 EOL',ct:10,setup:0,eol:true,eq:[['TS-701','EOL 검사기 #1'],['TS-702','EOL 검사기 #2']],p:{n:'냉각 도달온도',u:'℃',nom:-18,tol:1.5,d:1},code:'D70 냉력 미달'},
+    {id:'OP80',name:'포장',ct:3,setup:0,eq:[['PK-801','자동 포장기']],p:null}
+  ],
+  mats:{COMP:'컴프레서',DOOR:'도어 Assy'},
+  lots:[
+    {id:'CP-2612-01',k:'COMP',sup:'협력사 A',qty:40},
+    {id:'CP-2612-02',k:'COMP',sup:'협력사 B',qty:60},
+    {id:'CP-2612-03',k:'COMP',sup:'협력사 A',qty:80},
+    {id:'DR-2612-01',k:'DOOR',sup:'협력사 C',qty:50},
+    {id:'DR-2612-02',k:'DOOR',sup:'협력사 C',qty:80}
+  ],
+  workers:[
+    ['W01','김도윤',['OP10','OP20']],['W02','이서준',['OP20','OP10']],['W03','박지호',['OP20','OP30']],
+    ['W04','최하은',['OP30','OP40']],['W05','정민서',['OP40','OP50']],['W06','강예린',['OP50','OP40']],
+    ['W07','조현우',['OP60','OP80']],['W08','윤수아',['OP70']],['W09','장태민',['OP70','OP60']],
+    ['W10','임채원',['OP80','OP60']],['W11','한지안',['OP10','OP30','OP50','OP70']],['W12','오승민',['OP20','OP40','OP60','OP80']]
+  ],
+  assign:{'PR-101':'W01','FM-201':'W02','FM-202':'W03','AS-301':'W04','VC-401':'W05','CH-501':'W06','AS-601':'W07','TS-701':'W08','TS-702':'W09','PK-801':'W10'},
+  mtbf:{'VC-401':600,'FM-201':800,'FM-202':800},   // 가동분 기준, 나머지 900
+  wos:[
+    {id:'WO-1212-001',m:'RF-600',qty:30,due:300,pri:2},
+    {id:'WO-1212-002',m:'RF-850',qty:16,due:480,pri:2},
+    {id:'WO-1212-003',m:'RF-320',qty:24,due:420,pri:3},
+    {id:'WO-1212-004',m:'RF-600',qty:20,due:600,pri:3},
+    {id:'WO-1212-005',m:'RF-850',qty:12,due:660,pri:2}
+  ],
+  docs:[
+    {id:'QIS-OP70',title:'EOL 기능검사 기준서',type:'검사기준',op:'OP70',rev:'B'},
+    {id:'PFMEA-LA',title:'Line A 공정 FMEA',type:'PFMEA',op:'-',rev:'D'},
+    {id:'BOM-RF850',title:'RF-850 BOM·조립도',type:'BOM/도면',op:'-',rev:'F'},
+    {id:'BOM-RF600',title:'RF-600 BOM·조립도',type:'BOM/도면',op:'-',rev:'E'},
+    {id:'BOM-RF320',title:'RF-320 BOM·조립도',type:'BOM/도면',op:'-',rev:'C'}
+  ]
+};
+
+/* ---------- MESA-11 해설(교육 콘텐츠) ---------- */
+const MODS=[
+ ['overview','0','라인 개요','Line overview'],
+ ['resource','1','자원 할당 및 상태','Resource Allocation & Status'],
+ ['scheduling','2','상세 일정계획','Operations / Detail Scheduling'],
+ ['dispatching','3','작업지시 발행','Dispatching Production Units'],
+ ['documents','4','문서 관리','Document Control'],
+ ['data-collection','5','데이터 수집','Data Collection / Acquisition'],
+ ['labor','6','인력 관리','Labor Management'],
+ ['quality','7','품질 관리','Quality Management'],
+ ['process','8','공정 관리','Process Management'],
+ ['maintenance','9','설비 보전','Maintenance Management'],
+ ['genealogy','10','제품 추적 및 이력','Product Tracking & Genealogy'],
+ ['performance','11','성과 분석','Performance Analysis'],
+ ['scenarios','▶','교육 시나리오','Training scenarios']
+];
+const EDU={
+ overview:{def:'MESA-11은 MES가 수행해야 할 11개 기능을 정의한 모델입니다. 이 화면은 11개 기능이 한 라인의 실시간 데이터 위에서 어떻게 맞물리는지 보여 줍니다.',see:['8개 공정·10대 설비의 실시간 상태와 공정 간 버퍼(WIP)','라인 KPI — 실적, OEE, 직행률(FPY), 부적합','11개 기능 타일의 현재 이슈'],links:['scheduling','dispatching','performance'],isa:'MESA-11(1997)은 기능 목록, ISA-95는 Level 3 활동 모델과 Level 4(ERP)–Level 3(MES) 인터페이스 표준입니다. 이 PoC는 MESA-11로 화면을 나누고 ISA-95 용어로 데이터를 연결합니다.',poc:['고객사 현행 시스템을 11개 기능에 매핑해 공백(Gap)을 표시','기능 간 데이터 흐름(작업지시→실적→이력→KPI)이 끊기는 지점 확인'],q:'11개 기능 중 우리 공장에서 가장 먼저 디지털화해야 할 3개는 무엇이고, 왜 그런가?'},
+ resource:{def:'설비·인력·자재·공구·문서 등 생산 자원의 상태와 이력을 관리하고, 작업 시작 전에 필요한 자원이 준비되었는지 보장합니다.',see:['설비 10대의 실시간 상태와 가동률','컴프레서·도어 Lot 재고, 소진 예상 시간, Lot 보류','자원 부족이 라인 전체로 전파되는 모습'],links:['dispatching','labor','maintenance','scheduling'],isa:'ISA-95 Part 3 생산 운영의 자원 관리(Production Resource Management). ERP와는 재고·자재 소요(SAP MM) 정보를 주고받습니다.',poc:['설비 상태코드를 PLC 신호로 자동 판정할지, 수기 입력할지 정의','자재 결품 시 작업 시작 인터락 여부와 결품 알림 대상'],q:'도어 자재가 떨어지면 어느 공정부터 멈추고, 영향은 어디까지 퍼지는가?'},
+ scheduling:{def:'작업지시를 공정 능력·셋업·납기를 고려해 순서와 시점으로 배치합니다. ERP의 기준 일정(MPS/MRP)을 현장의 분 단위 실행 계획으로 바꾸는 기능입니다.',see:['디스패칭 규칙(납기순·우선순위·모델 그룹핑·입력순)별 셋업 시간과 납기 지연 비교','병목 공정 기준 간트 차트와 완료 예상 시각','긴급 오더 추가 후 재스케줄링'],links:['dispatching','resource','performance'],isa:'ISA-95 상세 생산 스케줄링(Detailed Production Scheduling). Level 4에서 받은 Production Schedule을 Level 3 작업 단위로 분해합니다.',poc:['병목 공정과 모델별 사이클타임 기준정보의 신뢰도 검증','APS 도입 범위 — 규칙 기반으로 충분한지, 최적화 엔진이 필요한지'],q:'셋업 시간을 줄이면 납기 지연이 늘어나는 경우가 있다. 어떤 기준으로 균형을 잡을 것인가?'},
+ dispatching:{def:'확정된 일정에 따라 작업지시를 라인에 투입하고, 현장 상황에 맞춰 보류·재개·순서 변경을 관리합니다.',see:['작업지시 상태 흐름: 계획→확정→투입→생산→완료','자동 투입(Auto dispatch) 켜기/끄기','공정별 다음 작업 대기열(Dispatch list)'],links:['scheduling','resource','genealogy'],isa:'ISA-95 생산 디스패칭(Production Dispatching). 작업지시(Job Order)를 작업 단위로 현장에 배포합니다.',poc:['작업지시 단위(오더·Lot·개별 시리얼) 결정','현장 우선순위 변경 권한을 누구에게 줄 것인가'],q:'현장 반장이 순서를 바꿔야 할 때, 시스템은 막아야 하는가 기록만 해야 하는가?'},
+ documents:{def:'작업표준서(SOP), 검사기준서, 도면·BOM 같은 문서의 개정과 승인을 관리하고, 현장에는 유효한 최신 버전만 제공합니다.',see:['문서 개정 흐름: 개정요청→검토→승인(유효)','문서 인터락 — 유효한 SOP가 없으면 해당 공정 작업 시작 차단','제품 이력에 작업 당시 SOP Rev가 기록됨'],links:['process','quality','genealogy'],isa:'ISA-95의 작업 정의 관리(Product Definition Management)와 연결됩니다. PLM·ECO 시스템과의 연계 지점입니다.',poc:['PLM/그룹웨어 결재와 MES 문서의 원천(Source of truth) 결정','설계변경(ECO) 적용 시점과 재고·재공 처리 규칙'],q:'SOP 개정이 승인되었는데 라인에 이미 투입된 제품은 어느 Rev로 작업해야 하는가?'},
+ 'data-collection':{def:'설비·작업자·검사기의 데이터를 자동 또는 수동으로 수집해 다른 모든 기능에 공급합니다. MES의 혈관에 해당합니다.',see:['설비별 태그(상태·카운터·공정변수) 실시간 값','이벤트 메시지 스트림(MQTT/OPC UA 형태)','PLC→엣지→MES 수집 구조'],links:['process','quality','performance','maintenance'],isa:'ISA-95 Level 2(제어)와 Level 3(MES) 사이의 데이터 흐름. Part 2의 생산 실적(Production Performance)으로 집계됩니다.',poc:['수집 대상 태그 목록과 주기(이벤트·1초·1분) 정의','설비 통신 가능 여부 조사 — PLC 기종, 프로토콜, 엣지 필요 여부'],q:'모든 데이터를 1초 주기로 수집하는 것이 정답인가? 목적별로 필요한 주기는 무엇인가?'},
+ labor:{def:'작업자의 출근·배치·자격(숙련도)·작업 시간을 관리하고, 자격이 있는 사람이 작업하도록 보장합니다.',see:['설비별 작업자 배치와 부재 처리','숙련도 매트릭스(Skill matrix)','미자격 배치 시 품질·속도 저하가 실제 실적에 미치는 영향'],links:['resource','quality','performance'],isa:'ISA-95 Part 2 인원(Personnel) 모델 — 인원 등급(Class)과 자격 시험(Qualification test). HR 시스템과의 연계 지점입니다.',poc:['자격 인증 항목과 만료 주기 정의','작업자 식별 방식(사번 바코드, RFID, 로그인)'],q:'자격 미보유자가 배치되었을 때 작업을 막을 것인가, 경고 후 허용할 것인가?'},
+ quality:{def:'공정 중 측정값과 검사 결과를 실시간으로 분석해 불량을 막고, 부적합품의 처리(재작업·폐기)를 관리합니다.',see:['SPC 관리도 — 규격(USL/LSL)과 관리한계(UCL/LCL)','부적합(NCR) 처리: 재작업·폐기','공정별 불량률과 직행률(FPY)'],links:['data-collection','process','genealogy','documents'],isa:'ISA-95 품질 운영 관리(Quality Operations Management). QMS·SAP QM과 검사 결과·부적합 정보를 교환합니다.',poc:['검사 항목과 판정 기준의 기준정보화','부적합 처리 승인 흐름과 재작업 라우팅'],q:'규격 안에 있지만 관리한계를 벗어난 값은 불량인가? 무엇을 해야 하는가?'},
+ process:{def:'라우팅과 공정 조건(레시피)을 기준으로 생산 흐름을 감시하고, 공정 변수가 벗어나면 조정하거나 경보를 냅니다.',see:['모델별 라우팅과 사이클타임','공정변수 기준값·허용범위·현재값·드리프트','레시피 보정 조치'],links:['data-collection','quality','documents'],isa:'ISA-95 생산 실행 관리(Production Execution Management)와 Part 2 공정 세그먼트(Process Segment).',poc:['라우팅·레시피 기준정보의 원천(ERP 라우팅 vs MES 상세 공정)','MES→설비 레시피 다운로드 범위'],q:'공정 조건을 MES가 자동으로 보정해도 되는가? 누가 승인해야 하는가?'},
+ maintenance:{def:'설비 고장(BM)과 예방보전(PM)을 계획·실행·기록하고 설비 신뢰성 지표를 관리합니다.',see:['설비별 MTBF·MTTR','PM 주기 대비 누적 가동시간 — 초과 시 고장 확률 3배','고장 시 자동 생성되는 보전 작업지시'],links:['resource','performance','data-collection'],isa:'ISA-95 보전 운영 관리(Maintenance Operations Management). EAM·SAP PM과 보전 오더를 연계합니다.',poc:['고장 코드 체계와 정지 사유 입력 방식','시간 기반 PM에서 상태 기반(CBM)·예지보전으로의 전환 조건'],q:'PM 때문에 멈추는 시간과 고장으로 멈추는 시간, 어느 쪽을 더 줄이는 것이 이득인가?'},
+ genealogy:{def:'제품 시리얼별로 언제·어느 설비에서·누가·어떤 자재 Lot과 SOP로·어떤 공정값으로 만들어졌는지 기록하고 역추적합니다.',see:['시리얼 번호(정추적): 공정 이력 타임라인','자재 Lot(역추적): 해당 Lot이 들어간 제품 목록 — 리콜 범위','재작업 시 부품 교체 이력'],links:['quality','dispatching','resource','documents'],isa:'ISA-95 생산 실적의 자재 소비(Material Consumed)와 생산(Material Produced) 기록으로 계보(Genealogy)를 구성합니다.',poc:['추적 단위(시리얼·Lot·배치)와 키 부품 정의','협력사 Lot 바코드 체계와 입고 시 등록 방식'],q:'불량 Lot이 발견되었을 때 몇 분 안에 영향 받은 제품 목록을 만들 수 있어야 하는가?'},
+ performance:{def:'실적·가동·품질 데이터를 모아 OEE, 생산성, 납기 준수율 같은 지표로 바꾸고 개선 포인트를 찾습니다.',see:['설비별 OEE = 시간가동률 × 성능가동률 × 양품률','설비 시간 손실 구성(가동·셋업·고장·막힘·대기)','시간대별 생산 실적과 목표'],links:['data-collection','maintenance','quality','scheduling'],isa:'ISA-95 생산 실적 분석(Production Performance Analysis)과 ISO 22400 제조 KPI.',poc:['OEE 정의 통일 — 계획 정지, 결품 대기를 어디에 넣을지','KPI 산출 주기와 경영 보고(Level 4) 연계'],q:'OEE가 높은데 납기를 못 지키는 라인이 있다면 원인은 무엇일까?'},
+ scenarios:{def:'현장에서 흔히 일어나는 이상 상황을 주입해 11개 기능이 어떻게 연쇄적으로 반응하는지 체험하는 실습입니다.',see:['이상 발생 → 감지(데이터 수집) → 판단(품질·공정) → 조치(보전·인력·디스패칭) → 영향(성과)','각 시나리오의 관찰 포인트와 조치 위치'],links:['overview','performance'],isa:'ISA-95 운영 활동 모델의 순환: 정의→자원→상세 스케줄→디스패칭→실행→데이터 수집→추적→분석.',poc:['고객사 실제 이슈를 시나리오로 추가해 To-Be 프로세스 검증','시나리오별 기대 효과(KPI 변화)를 수치로 기록'],q:'이 시나리오가 고객사에서 일어난다면 현재는 몇 시간 뒤에 알게 되는가?'}
+};
+const LBL={RUN:'가동',IDLE:'대기',DOWN:'고장',SETUP:'셋업',PM:'예방보전',BLOCKED:'막힘',NOWORKER:'작업자 없음',NOMAT:'자재 결품',NODOC:'문서 미승인'};
+const WOL={PLANNED:'계획',SCHEDULED:'확정',RELEASED:'투입',RUNNING:'생산 중',DONE:'완료'};
+const OPS=CONFIG.ops,LAST=OPS.length-1,KEY='mesa11-fridge-poc-v1';
+let S,cur='overview',timer=null,dirty=true,ui={edu:false,spc:'FM-201',q:'',qr:'',armed:false};
+
+/* ---------- 유틸 ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const fmtT=t=>{const m=CONFIG.startMin+Math.round(t),d=Math.floor(m/1440);return (d?'D+'+d+' ':'')+pad(Math.floor(m%1440/60))+':'+pad(m%60)};
+const pct=x=>x==null||!isFinite(x)?'–':(x*100).toFixed(1)+'%';
+const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const F=m=>CONFIG.products[m].f;
+const rate=m=>Math.max(...OPS.map(o=>o.ct*F(m)/o.eq.length));
+const flowT=m=>OPS.reduce((s,o)=>s+o.ct*F(m),0);
+const opById=id=>OPS.find(o=>o.id===id);
+const eqById=id=>S.eqs.find(e=>e.id===id);
+const wk=id=>S.workers.find(w=>w.id===id);
+const woById=id=>S.wos.find(w=>w.id===id);
+const lotById=id=>S.lots.find(l=>l.id===id);
+const sop=o=>S.docs.find(d=>d.type==='SOP'&&d.op===o.id);
+const skilled=e=>{const w=wk(e.worker);return !!w&&w.sk.includes(e.op)};
+const workerOK=e=>{const w=wk(e.worker);return !!w&&w.present};
+const docOK=o=>{const d=sop(o);return !!d&&d.st==='EFFECTIVE'};
+const st=s=>`<span class="st s-${s}">${LBL[s]||s}</span>`;
+const bar=(x,cls='')=>`<div class="bar ${cls}"><i style="width:${Math.max(0,Math.min(100,(x||0)*100)).toFixed(1)}%"></i></div>`;
+
+function addLog(type,text,m){S.log.unshift({t:S.t,type,text,m});if(S.log.length>250)S.log.length=250}
+function msg(topic,payload){S.msgs.unshift({t:S.t,topic,payload});if(S.msgs.length>60)S.msgs.length=60}
+
+/* ---------- 초기 상태 ---------- */
+function init(){
+  S={v:1,t:0,speed:5,interlock:true,auto:true,rule:'EDD',seq:0,ncrN:0,moN:0,woN:CONFIG.wos.length,
+    eqs:[],q:OPS.map(()=>[]),units:{},order:[],ncrs:[],mos:[],log:[],msgs:[],outT:[],
+    wos:CONFIG.wos.map((w,i)=>({...w,st:'PLANNED',seq:0,started:0,done:0,scrap:0,hold:false,cr:i})),
+    lots:CONFIG.lots.map(l=>({...l,init:l.qty,bad:false,hold:false})),
+    workers:CONFIG.workers.map(([id,name,sk])=>({id,name,sk,present:true,min:0,out:0})),
+    docs:OPS.map(o=>({id:'SOP-'+o.id,title:o.name+' 작업표준서',type:'SOP',op:o.id,rev:'C',st:'EFFECTIVE',pend:null})).concat(CONFIG.docs.map(d=>({...d,st:'EFFECTIVE',pend:null})))};
+  OPS.forEach((o,i)=>o.eq.forEach(([id,name])=>S.eqs.push({id,name,op:o.id,oi:i,status:'IDLE',unit:null,remain:0,worker:CONFIG.assign[id]||null,
+    run:0,down:0,idle:0,setup:0,blocked:0,pm:0,good:0,ng:0,ideal:0,last:null,mtbf:CONFIG.mtbf[id]||900,rsp:rnd(60,300),
+    drift:0,dr:0,pv:o.p?o.p.nom:null,vals:[],rep:0,pmT:0,setT:0,pmReq:false,warnT:-999})));
+  confirmPlan('EDD');releaseNext();
+  addLog('info','초기 상태 생성 — 작업지시 5건을 납기순으로 확정하고 첫 지시를 투입했습니다. ▶ 가동을 눌러 시작하세요.','overview');
+}
+
+/* ---------- 시뮬레이션 엔진 ---------- */
+function pickWO(){return S.wos.filter(w=>(w.st==='RELEASED'||w.st==='RUNNING')&&!w.hold&&w.started<w.qty).sort((a,b)=>a.seq-b.seq)[0]}
+function releaseNext(){
+  const n=S.wos.filter(w=>w.st==='SCHEDULED').sort((a,b)=>a.seq-b.seq)[0];
+  if(n){n.st='RELEASED';n.rel=S.t;addLog('info',`${n.id} (${n.m} ${n.qty}대) 라인 투입`,'dispatching');msg('plantA/lineA/order/released',{wo:n.id,model:n.m,qty:n.qty})}
+  return n;
+}
+function pickLot(k){return S.lots.find(l=>l.k===k&&l.qty>0&&!l.hold)}
+function newUnit(w){
+  S.seq++;const sn=`FR${w.m.slice(3)}-${String(S.seq).padStart(5,'0')}`;
+  S.units[sn]={sn,m:w.m,wo:w.id,st:'WIP',s:S.t,end:null,parts:[],hist:[],ft:true,loc:''};
+  S.order.push(sn);w.started++;if(w.st==='RELEASED'){w.st='RUNNING';w.ast=S.t}
+  return sn;
+}
+function fail(e,cause){
+  e.status='DOWN';e.rep=rnd(15,45);S.moN++;
+  S.mos.unshift({id:'MO-'+String(S.moN).padStart(4,'0'),eq:e.id,type:'BM',s:S.t,e:null,cause});
+  addLog('bad',`${e.id} ${e.name} 고장 — ${cause}. 보전 작업지시 자동 생성`,'maintenance');
+  msg(`plantA/lineA/${e.op}/${e.id}/alarm`,{code:'EQ_FAULT',cause,ts:fmtT(S.t)});
+}
+function closeMO(e,type){const m=S.mos.find(x=>x.eq===e.id&&x.type===type&&x.e==null);if(m)m.e=S.t}
+function startPM(e){
+  e.pmReq=false;e.status='PM';e.pmT=CONFIG.pmDur;S.moN++;
+  S.mos.unshift({id:'MO-'+String(S.moN).padStart(4,'0'),eq:e.id,type:'PM',s:S.t,e:null,cause:'예방보전(주기 점검)'});
+  addLog('info',`${e.id} 예방보전 시작`,'maintenance');
+}
+function finish(e){
+  const o=OPS[e.oi],u=S.units[e.unit],sk=skilled(e);let v=null,ok=true;
+  if(o.eol){
+    const bad=u.parts.some(p=>!p.removed&&lotById(p.lot)?.bad);
+    if(Math.random()<(bad?0.55:0.012)){ok=false;v=+(o.p.nom+o.p.tol*(1.2+Math.random()*1.6)).toFixed(1)}
+  }
+  if(o.p&&v==null){v=+(o.p.nom+e.drift+gauss()*o.p.tol*(sk?0.28:0.6)).toFixed(o.p.d);ok=Math.abs(v-o.p.nom)<=o.p.tol}
+  if(o.p){e.vals.push({t:S.t,v});if(e.vals.length>80)e.vals.shift();e.pv=v;
+    if(Math.abs(e.drift)>o.p.tol*0.45&&S.t-e.warnT>60){e.warnT=S.t;addLog('warn',`${e.id} ${o.p.n} 추세 이탈 경고 (현재 ${v}${o.p.u}) — 공정 관리에서 보정 필요`,'process')}}
+  u.hist.push({op:o.id,eq:e.id,w:e.worker,s:u.cur.s,e:S.t,v,ok,sop:u.cur.sop});u.cur=null;
+  ok?e.good++:e.ng++;e.ideal+=o.ct*F(u.m);
+  const w=wk(e.worker);if(w)w.out++;
+  msg(`plantA/lineA/${o.id}/${e.id}/result`,{sn:u.sn,value:v,judge:ok?'OK':'NG',ts:fmtT(S.t)});
+  if(!ok){
+    u.st='HOLD';u.ft=false;u.loc='NCR';S.ncrN++;
+    S.ncrs.unshift({id:'NCR-'+String(S.ncrN).padStart(4,'0'),sn:u.sn,op:o.id,eq:e.id,code:o.code,v,t:S.t,st:'OPEN'});
+    addLog('warn',`${u.sn} ${o.code} (${v}${o.p?o.p.u:''}) → 부적합 보류`,'quality');e.unit=null;return;
+  }
+  if(e.oi===LAST){
+    u.st='DONE';u.end=S.t;u.loc='출하대기';e.unit=null;S.outT.push(S.t);
+    const wo=woById(u.wo);if(wo){wo.done++;if(wo.done>=wo.qty&&wo.st!=='DONE'){wo.st='DONE';wo.end=S.t;addLog('ok',`${wo.id} 완료 (${wo.done}대)${S.t>wo.due?' — 납기 지연':''}`,'dispatching')}}
+  }
+}
+function moveOn(e){
+  const nq=S.q[e.oi+1];
+  if(nq.length<CONFIG.buf){nq.push(e.unit);S.units[e.unit].loc='버퍼 '+OPS[e.oi+1].id;e.unit=null;return true}
+  return false;
+}
+function step(e){
+  const o=OPS[e.oi],i=e.oi;
+  if(e.status==='DOWN'){e.down++;if(--e.rep<=0){e.status=e.unit?'RUN':'IDLE';closeMO(e,'BM');addLog('ok',`${e.id} 수리 완료, 재가동`,'maintenance')}return}
+  if(e.status==='PM'){e.pm++;if(--e.pmT<=0){e.status='IDLE';e.rsp=0;closeMO(e,'PM');addLog('ok',`${e.id} 예방보전 완료`,'maintenance')}return}
+  if(e.unit){
+    if(e.status==='SETUP'){e.setup++;if(--e.setT<=0)e.status='RUN';return}
+    if(e.remain>0){
+      if(!workerOK(e)){e.status='NOWORKER';e.idle++;return}
+      if(Math.random()<(e.rsp>CONFIG.pmInt?3:1)/e.mtbf){fail(e,e.rsp>CONFIG.pmInt?'PM 주기 초과 상태에서 고장':'돌발 고장');return}
+      e.status='RUN';e.run++;e.rsp++;e.remain--;
+      if(e.remain>0)return;
+      finish(e);
+    }
+    if(e.unit){if(!moveOn(e)){e.status='BLOCKED';e.blocked++;return}}
+  }
+  if(e.pmReq){startPM(e);return}
+  if(!workerOK(e)){e.status='NOWORKER';e.idle++;return}
+  if(S.interlock&&!docOK(o)){e.status='NODOC';e.idle++;return}
+  const w=i===0?pickWO():null;
+  if(i===0?!w:!S.q[i].length){e.status='IDLE';e.idle++;return}
+  let lot=null;
+  if(o.mat){lot=pickLot(o.mat);if(!lot){e.status='NOMAT';e.idle++;return}}
+  const sn=i===0?newUnit(w):S.q[i].shift(),u=S.units[sn];
+  if(lot){lot.qty--;u.parts.push({k:o.mat,lot:lot.id,op:o.id,t:S.t});if(!lot.qty)addLog('info',`${lot.id} 소진`,'resource')}
+  e.unit=sn;u.loc=e.id;u.cur={s:S.t,sop:(sop(o)||{}).rev||'-'};
+  e.remain=Math.max(1,Math.round(o.ct*F(u.m)*(skilled(e)?1:1.2)*(1+Math.random()*0.08)));
+  if(e.last&&e.last!==u.m&&o.setup){e.status='SETUP';e.setT=o.setup;addLog('info',`${e.id} 모델 교체 셋업 ${e.last}→${u.m} (${o.setup}분)`,'process')}else e.status='RUN';
+  e.last=u.m;
+}
+function tick(){
+  S.t++;
+  for(const e of S.eqs){if(e.dr)e.drift+=e.dr;const o=OPS[e.oi];if(o.p&&e.status==='RUN')e.pv=+(o.p.nom+e.drift+gauss()*o.p.tol*0.2).toFixed(o.p.d)}
+  for(let i=LAST;i>=0;i--)for(const e of S.eqs)if(e.oi===i)step(e);
+  for(const e of S.eqs)if(e.status==='RUN'){const w=wk(e.worker);if(w)w.min++}
+  if(S.auto&&!pickWO())releaseNext();
+  if(S.t%60===0)msg('plantA/lineA/kpi/hourly',{hour:fmtT(S.t),output:S.outT.filter(t=>t>S.t-60).length,wip:wipCount()});
+  if(S.order.length>CONFIG.keepUnits){let k=0;while(S.order.length>CONFIG.keepUnits&&k<S.order.length){const sn=S.order[k],u=S.units[sn];if(u&&(u.st==='DONE'||u.st==='SCRAP')){delete S.units[sn];S.order.splice(k,1)}else k++}}
+  if(S.t%20===0)save();
+  dirty=true;
+}
+
+/* ---------- 스케줄링 ---------- */
+function plan(rule){
+  let c=S.t,last=null,setup=0;const rows=[];
+  S.wos.filter(w=>w.st==='RELEASED'||w.st==='RUNNING').sort((a,b)=>a.seq-b.seq).forEach(w=>{const d=(w.qty-w.started)*rate(w.m);rows.push({w,s:c,e:c+d,c:c+d+flowT(w.m),fixed:true,su:0});c+=d;last=w.m});
+  let p=S.wos.filter(w=>w.st==='PLANNED'||w.st==='SCHEDULED');const byDue=(a,b)=>a.due-b.due;
+  if(rule==='EDD')p.sort(byDue);
+  else if(rule==='PRI')p.sort((a,b)=>a.pri-b.pri||a.due-b.due);
+  else if(rule==='FIFO')p.sort((a,b)=>a.cr-b.cr);
+  else{const g={};p.forEach(w=>(g[w.m]=g[w.m]||[]).push(w));const gs=Object.values(g).map(a=>a.sort(byDue)).sort((a,b)=>a[0].due-b[0].due);const k=gs.findIndex(a=>a[0].m===last);if(k>0)gs.unshift(gs.splice(k,1)[0]);p=gs.flat()}
+  p.forEach(w=>{const su=last&&last!==w.m?CONFIG.lineSetup:0,s=c+su,e=s+w.qty*rate(w.m);rows.push({w,s,e,c:e+flowT(w.m),fixed:false,su});setup+=su;c=e;last=w.m});
+  return {rows,setup,late:rows.filter(r=>r.c>r.w.due).length,end:rows.length?Math.max(...rows.map(r=>r.c)):S.t};
+}
+function confirmPlan(rule){
+  const p=plan(rule);let base=Math.max(0,...S.wos.filter(w=>!['PLANNED','SCHEDULED'].includes(w.st)).map(w=>w.seq));
+  p.rows.filter(r=>!r.fixed).forEach((r,k)=>{r.w.seq=base+k+1;r.w.st='SCHEDULED';r.w.es=r.s;r.w.ee=r.c});
+  S.rule=rule;addLog('info',`스케줄 확정 (${RULES[rule]}) — 셋업 ${Math.round(p.setup)}분, 납기 지연 예상 ${p.late}건`,'scheduling');
+}
+const RULES={EDD:'납기순',PRI:'우선순위',SETUP:'모델 그룹핑(셋업 최소)',FIFO:'입력순'};
+
+/* ---------- KPI ---------- */
+const wipCount=()=>Object.values(S.units).filter(u=>u.st==='WIP').length;
+function oee(e){
+  const ld=e.run+e.down+e.setup,A=ld?e.run/ld:null,P=e.run?Math.min(1,e.ideal/e.run):null,n=e.good+e.ng,Q=n?e.good/n:null;
+  return {A,P,Q,O:A!=null&&P!=null&&Q!=null?A*P*Q:null};
+}
+function kpis(){
+  const done=Object.values(S.units).filter(u=>u.st==='DONE');
+  const os=S.eqs.map(e=>oee(e).O).filter(x=>x!=null);
+  const rel=S.wos.filter(w=>w.st!=='PLANNED'&&w.st!=='SCHEDULED').reduce((s,w)=>s+w.qty,0);
+  const lt=done.slice(-50);
+  return {out:S.outT.length,rel,oee:os.length?os.reduce((a,b)=>a+b,0)/os.length:null,
+    fpy:done.length?done.filter(u=>u.ft).length/done.length:null,wip:wipCount(),
+    ncr:S.ncrs.filter(n=>n.st==='OPEN').length,down:S.eqs.filter(e=>['DOWN','NOWORKER','NOMAT','NODOC'].includes(e.status)).length,
+    lt:lt.length?lt.reduce((s,u)=>s+(u.end-u.s),0)/lt.length:null};
+}
+function alerts(){
+  const a={};
+  if(S.eqs.some(e=>e.status==='NOMAT')||S.lots.some(l=>l.bad&&!l.hold&&l.qty>0))a.resource=1;
+  if(plan(S.rule).late)a.scheduling=1;
+  if(S.eqs.some(e=>e.status==='NODOC'))a.documents=1;
+  if(S.eqs.some(e=>e.status==='NOWORKER'))a.labor=1;
+  if(S.ncrs.some(n=>n.st==='OPEN'))a.quality=1;
+  if(S.eqs.some(e=>{const o=OPS[e.oi];return o.p&&Math.abs(e.drift)>o.p.tol*0.45}))a.process=1;
+  if(S.eqs.some(e=>e.status==='DOWN'||e.rsp>CONFIG.pmInt))a.maintenance=1;
+  return a;
+}
+
+/* ---------- 공통 렌더 ---------- */
+function head(k,find){
+  const m=MODS.find(x=>x[0]===k),d=EDU[k];
+  return `<div class="wrap"><div class="ph"><div class="ph-t"><span class="no">${m[1]}</span><h1>${m[2]}<span class="en">${m[3]}</span></h1></div><p class="find">${find}</p></div>
+  <aside class="edu"><div class="edu-h"><b>MESA 해설</b><span>${d.def}</span><button class="btn s" data-a="edu" type="button">${ui.edu?'해설 접기':'해설 펼치기'}</button></div>
+  ${ui.edu?`<div class="edu-b"><div><h3>이 화면에서 보는 것</h3><ul>${d.see.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+  <div><h3>연계되는 MESA 기능</h3>${d.links.map(l=>{const n=MODS.find(x=>x[0]===l);return `<a class="chip" href="#${l}">${n[1]}. ${n[2]}</a>`}).join('')}<h3 style="margin-top:10px">ISA-95 관점</h3><p>${d.isa}</p></div>
+  <div><h3>PoC 체크포인트</h3><ul>${d.poc.map(x=>`<li>${x}</li>`).join('')}</ul></div><div><h3>토론 질문</h3><p>${d.q}</p></div></div>`:''}</aside></div>`;
+}
+function flowHTML(){
+  const pend=S.wos.filter(w=>(w.st==='RELEASED'||w.st==='RUNNING')&&!w.hold).reduce((s,w)=>s+w.qty-w.started,0);
+  return `<div class="flow">${OPS.map((o,i)=>{const es=S.eqs.filter(e=>e.oi===i),ql=i?S.q[i].length:pend;
+    return `<div class="stn"><div class="stn-h"><b>${o.id}</b><span>${o.name}</span></div>
+    <div class="buf"><span>${i?'앞 버퍼':'투입 대기'}</span><b>${ql}${i?'/'+CONFIG.buf:'대'}</b>${i?`<i style="width:${Math.min(100,ql/CONFIG.buf*100)}%"></i>`:''}</div>
+    ${es.map(e=>{const w=wk(e.worker);return `<div class="eq s-${e.status}"><div><b>${e.id}</b><em>${LBL[e.status]}</em></div>
+      <small>${e.unit?esc(e.unit)+(e.status==='RUN'?' · '+e.remain+'분':''):'—'}</small>
+      <small>${w?esc(w.name)+(w.present?'':' (부재)')+(skilled(e)?'':' · 미자격'):'작업자 미배정'}</small></div>`}).join('')}</div>`}).join('')}</div>
+  <div class="legend">${Object.keys(LBL).map(s=>`<span class="st s-${s}" style="--c:${({RUN:'#4fd68c',IDLE:'#b9bdd0',DOWN:'#ff6f7e',SETUP:'#ffb65a',PM:'#ffb65a',BLOCKED:'#c9a6ff'})[s]||'#ff6f7e'}">${LBL[s]}</span>`).join('')}</div>`;
+}
+function logHTML(n,filter){
+  const L=S.log.filter(l=>!filter||l.m===filter).slice(0,n);
+  if(!L.length)return '<p class="note">아직 기록된 이벤트가 없습니다.</p>';
+  return `<ul class="log">${L.map(l=>{const m=MODS.find(x=>x[0]===l.m);return `<li class="${l.type}"><time>${fmtT(l.t)}</time><span>${esc(l.text)}</span>${m&&!filter?`<a class="chip" href="#${l.m}">${m[1]}. ${m[2]}</a>`:''}</li>`}).join('')}</ul>`;
+}
+const snLink=sn=>`<a href="#genealogy" data-a="trace" data-x="${esc(sn)}">${esc(sn)}</a>`;
+
+/* ---------- 화면 ---------- */
+const P={};
+P.overview=()=>{
+  const k=kpis(),a=alerts();
+  const dn=S.eqs.find(e=>e.status==='DOWN');
+  let worst=1,wl=0;OPS.forEach((o,i)=>{if(i&&S.q[i].length>wl){wl=S.q[i].length;worst=i}});
+  const find=dn?`${dn.id} ${dn.name} 고장으로 ${dn.op} 앞에 재공이 쌓이고 있습니다.`:S.t===0?'작업지시 5건이 확정되어 있고 첫 지시가 투입 대기 중입니다. 상단 ▶ 가동으로 라인을 돌리세요.':wl?`현재 병목은 ${OPS[worst].id} ${OPS[worst].name} — 앞 버퍼에 ${wl}대가 대기 중입니다.`:'라인이 막힘 없이 흐르고 있습니다.';
+  const tile=([key,no,ko,en])=>{if(key==='overview')return '';const tv={
+    resource:`가동 ${S.eqs.filter(e=>e.status==='RUN').length}/${S.eqs.length}대`,
+    scheduling:`확정 ${S.wos.filter(w=>w.st==='SCHEDULED').length}건 · 지연 예상 ${plan(S.rule).late}건`,
+    dispatching:`생산 중 ${S.wos.filter(w=>w.st==='RUNNING'||w.st==='RELEASED').map(w=>w.id.slice(-3)).join(', ')||'없음'}`,
+    documents:`유효 SOP ${OPS.filter(docOK).length}/${OPS.length} · 인터락 ${S.interlock?'ON':'OFF'}`,
+    'data-collection':`태그 ${S.eqs.length*4}개 · 메시지 ${S.msgs.length}건`,
+    labor:`출근 ${S.workers.filter(w=>w.present).length}/${S.workers.length}명`,
+    quality:`미결 NCR ${k.ncr}건 · FPY ${pct(k.fpy)}`,
+    process:`드리프트 경고 ${S.eqs.filter(e=>{const o=OPS[e.oi];return o.p&&Math.abs(e.drift)>o.p.tol*0.45}).length}건`,
+    maintenance:`고장 ${S.eqs.filter(e=>e.status==='DOWN').length} · PM 초과 ${S.eqs.filter(e=>e.rsp>CONFIG.pmInt).length}`,
+    genealogy:`추적 가능 ${S.order.length}대`,
+    performance:`설비 평균 OEE ${pct(k.oee)}`,
+    scenarios:'이상 상황 7종 주입'}[key];
+    return `<a class="tile${a[key]?' alert':''}" href="#${key}"><span class="tn">MESA ${no}</span><h3>${ko}</h3><p>${en}</p><div class="tv">${tv}</div></a>`};
+  return head('overview',find)+`<section class="hero"><div class="wrap"><h2>라인 모니터 — ${esc(CONFIG.plant)} · 냉장고 8공정</h2>${flowHTML()}</div></section>
+  <div class="wrap"><div class="kpis">
+   <div class="kpi"><span>생산 실적 / 투입 지시</span><b>${k.out} / ${k.rel}</b><small>대</small></div>
+   <div class="kpi"><span>설비 평균 OEE</span><b>${pct(k.oee)}</b><small>가동×성능×양품</small></div>
+   <div class="kpi"><span>직행률 FPY</span><b>${pct(k.fpy)}</b><small>재작업 없이 완료</small></div>
+   <div class="kpi"><span>재공 WIP</span><b>${k.wip}</b><small>평균 리드타임 ${k.lt?Math.round(k.lt)+'분':'–'}</small></div>
+   <div class="kpi${k.ncr?' alert':''}"><span>미결 부적합</span><b>${k.ncr}</b><small>NCR</small></div>
+   <div class="kpi${k.down?' alert':''}"><span>정지 설비</span><b>${k.down}</b><small>고장·결품·인력·문서</small></div>
+  </div>
+  <section class="blk"><h2>MESA-11 기능 지도 <small>붉은 테두리는 지금 조치가 필요한 기능</small></h2><div class="tiles">${MODS.map(tile).join('')}</div></section>
+  <section class="blk"><h2>최근 이벤트</h2>${logHTML(12)}</section></div>`;
+};
+
+P.resource=()=>{
+  const cnt={};S.eqs.forEach(e=>cnt[e.status]=(cnt[e.status]||0)+1);
+  const use=k=>{const used=S.lots.filter(l=>l.k===k).reduce((s,l)=>s+l.init-l.qty,0);return S.t?used/S.t*60:0};
+  const lotSt=l=>l.hold?'<span class="tag bad">보류</span>':!l.qty?'<span class="tag">소진</span>':pickLot(l.k)===l?'<span class="tag ok">사용 중</span>':'<span class="tag">대기</span>';
+  return head('resource',`설비 ${S.eqs.length}대 중 ${Object.entries(cnt).map(([s,n])=>LBL[s]+' '+n).join(' · ')}.`)+`<div class="wrap">
+  <section class="blk"><h2>설비 상태판</h2><div class="scroll"><table class="stack"><thead><tr><th>설비</th><th>공정</th><th>상태</th><th>현재 제품</th><th>작업자</th><th>가동률</th><th class="n">양품/불량</th></tr></thead><tbody>
+  ${S.eqs.map(e=>{const w=wk(e.worker);return `<tr><td><b>${e.id}</b> ${e.name}</td><td>${e.op}</td><td>${st(e.status)}</td><td>${e.unit?snLink(e.unit):'—'}</td><td>${w?esc(w.name)+(w.present?'':' <span class="tag bad">부재</span>'):'—'}</td><td style="min-width:110px">${bar(S.t?e.run/S.t:0,'ok')}<small class="mut">${pct(S.t?e.run/S.t:null)}</small></td><td class="n">${e.good} / ${e.ng}</td></tr>`}).join('')}
+  </tbody></table></div></section>
+  <section class="blk"><h2>자재 Lot 재고 <small>공정 투입 시 선입선출(FIFO)로 자동 소비</small></h2>
+  <div class="row" style="margin-bottom:10px">${Object.entries(CONFIG.mats).map(([k,n])=>{const tot=S.lots.filter(l=>l.k===k&&!l.hold).reduce((s,l)=>s+l.qty,0),u=use(k);return `<span class="tag acc">${n} 가용 ${tot}개 · 소진 예상 ${u?(tot/u).toFixed(1)+'시간':'–'}</span><button class="btn s" data-a="recv" data-x="${k}" type="button">${n} 60개 입고</button>`}).join('')}</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Lot</th><th>품목</th><th>공급사</th><th>잔량</th><th>상태</th><th>조치</th></tr></thead><tbody>
+  ${S.lots.map(l=>`<tr><td><a href="#genealogy" data-a="trace" data-x="${l.id}">${l.id}</a></td><td>${CONFIG.mats[l.k]}</td><td>${l.sup}</td><td style="min-width:120px">${bar(l.qty/l.init,l.qty/l.init<0.2?'warn':'')}<small class="mut">${l.qty} / ${l.init}</small></td><td>${lotSt(l)}</td><td><button class="btn s" data-a="hold" data-x="${l.id}" type="button">${l.hold?'보류 해제':'Lot 보류'}</button></td></tr>`).join('')}
+  </tbody></table></div></section>
+  <section class="blk"><h2>자원 이벤트</h2>${logHTML(10,'resource')}</section></div>`;
+};
+
+P.scheduling=()=>{
+  const p=plan(S.rule),h0=S.t,h1=Math.max(p.end,...S.wos.filter(w=>w.st!=='DONE').map(w=>w.due),S.t+60)+30,X=t=>((t-h0)/(h1-h0)*100).toFixed(2);
+  const ticks=[];for(let t=Math.ceil((h0+CONFIG.startMin)/120)*120-CONFIG.startMin;t<h1;t+=120)ticks.push(t);
+  const cmp=Object.keys(RULES).map(r=>({r,...plan(r)})),mx=Math.max(...cmp.map(c=>c.setup),1);
+  const pend=S.wos.filter(w=>w.st==='PLANNED').length;
+  return head('scheduling',`${RULES[S.rule]} 규칙이면 모델 교체 셋업 ${Math.round(p.setup)}분, 납기 지연 ${p.late}건, 전체 완료 ${fmtT(p.end)} 예상.${pend?` 미확정 지시 ${pend}건이 있습니다.`:''}`)+`<div class="wrap">
+  <section class="blk"><h2>디스패칭 규칙 비교 <small>같은 지시를 규칙만 바꿔 배치</small></h2>
+  <div class="scroll"><table><thead><tr><th>규칙</th><th>셋업 합계</th><th class="n">납기 지연</th><th class="n">완료 예상</th><th></th></tr></thead><tbody>
+  ${cmp.map(c=>`<tr${c.r===S.rule?' style="background:var(--accbg)"':''}><td><b>${RULES[c.r]}</b></td><td style="min-width:140px">${bar(c.setup/mx,'warn')}<small class="mut">${Math.round(c.setup)}분</small></td><td class="n"${c.late?' style="color:var(--bad);font-weight:700"':''}>${c.late}건</td><td class="n">${fmtT(c.end)}</td><td><button class="btn s${c.r===S.rule?' p':''}" data-a="rule" data-x="${c.r}" type="button">${c.r===S.rule?'선택됨':'미리보기'}</button></td></tr>`).join('')}
+  </tbody></table></div></section>
+  <section class="blk"><h2>간트 차트 — ${RULES[S.rule]} <small>병목 공정 기준 · 빗금은 모델 교체 셋업 · 붉은 선은 납기</small><button class="btn p" data-a="confirm" type="button" style="margin-inline-start:auto">이 순서로 스케줄 확정</button></h2>
+  <div class="gax">${ticks.map(t=>`<span style="left:${X(t)}%">${fmtT(t)}</span>`).join('')}</div>
+  <div class="gantt">${p.rows.map(r=>{const c=CONFIG.products[r.w.m].c,late=r.c>r.w.due;return `<div class="gr"><div><b>${r.w.id.slice(-3)}</b> ${r.w.m} · ${r.w.qty}대 ${late?'<span class="tag bad">지연</span>':''}${r.fixed?' <span class="tag ok">투입됨</span>':''}</div>
+    <div class="gt">${r.su?`<div class="gs" style="left:${X(r.s-r.su)}%;width:${(r.su/(h1-h0)*100).toFixed(2)}%"></div>`:''}<div class="gb" style="left:${X(r.s)}%;width:${Math.max(.5,(r.c-r.s)/(h1-h0)*100).toFixed(2)}%;background:${c}">${fmtT(r.s)}–${fmtT(r.c)}</div><div class="gd" style="left:${X(r.w.due)}%" title="납기 ${fmtT(r.w.due)}"></div></div></div>`}).join('')||'<p class="note">배치할 작업지시가 없습니다.</p>'}</div></section>
+  <section class="blk"><h2>작업지시 추가 <small>ERP 생산오더 수신을 대신합니다</small></h2>
+  <form class="row" id="woform"><select class="in" name="m">${Object.entries(CONFIG.products).map(([k,v])=>`<option value="${k}">${k} ${v.name}</option>`).join('')}</select>
+  <input class="in" name="qty" type="number" min="1" max="200" value="10" style="width:90px" aria-label="수량">
+  <select class="in" name="due" aria-label="납기">${[2,3,4,6,8,10].map(h=>`<option value="${h}">${h}시간 후 납기</option>`).join('')}</select>
+  <select class="in" name="pri" aria-label="우선순위"><option value="1">긴급(1)</option><option value="2" selected>보통(2)</option><option value="3">낮음(3)</option></select>
+  <button class="btn p" type="submit">지시 추가</button></form></section>
+  <section class="blk"><h2>작업지시 목록</h2><div class="scroll"><table class="stack"><thead><tr><th>지시</th><th>모델</th><th class="n">수량</th><th>납기</th><th>우선</th><th>상태</th><th class="n">순번</th></tr></thead><tbody>
+  ${S.wos.slice().sort((a,b)=>(a.seq||999)-(b.seq||999)).map(w=>`<tr><td>${w.id}</td><td>${w.m}</td><td class="n">${w.qty}</td><td>${fmtT(w.due)}</td><td>${w.pri}</td><td><span class="tag${w.st==='DONE'?' ok':w.st==='PLANNED'?' warn':''}">${WOL[w.st]}</span></td><td class="n">${w.seq||'–'}</td></tr>`).join('')}
+  </tbody></table></div></section></div>`;
+};
+
+P.dispatching=()=>{
+  const act=S.wos.filter(w=>w.st==='RELEASED'||w.st==='RUNNING');
+  return head('dispatching',act.length?`${act.map(w=>w.id+' '+w.m).join(', ')} 투입 중 · 자동 투입 ${S.auto?'켜짐':'꺼짐'}.`:'투입된 작업지시가 없습니다. 확정 지시를 투입하세요.')+`<section class="hero"><div class="wrap"><h2>현장 흐름</h2>${flowHTML()}</div></section><div class="wrap">
+  <section class="blk"><h2>작업지시 디스패치 목록<label class="row" style="margin-inline-start:auto;font-size:14px;font-weight:500"><input type="checkbox" data-a="auto" ${S.auto?'checked':''} style="width:20px;height:20px"> 앞 지시 투입이 끝나면 다음 확정 지시 자동 투입</label></h2>
+  <div class="scroll"><table class="stack"><thead><tr><th class="n">순번</th><th>지시</th><th>모델</th><th>진행</th><th>상태</th><th>납기</th><th>조치</th></tr></thead><tbody>
+  ${S.wos.filter(w=>w.st!=='PLANNED').sort((a,b)=>a.seq-b.seq).map(w=>`<tr><td class="n">${w.seq}</td><td>${w.id}</td><td>${w.m}</td><td style="min-width:150px">${bar(w.done/w.qty,'ok')}<small class="mut">투입 ${w.started} · 완료 ${w.done} / ${w.qty}${w.scrap?' · 폐기 '+w.scrap:''}</small></td>
+  <td><span class="tag${w.hold?' bad':w.st==='DONE'?' ok':''}">${w.hold?'보류':WOL[w.st]}</span></td><td>${fmtT(w.due)}${w.st!=='DONE'&&S.t>w.due?' <span class="tag bad">초과</span>':''}</td>
+  <td>${w.st==='SCHEDULED'?`<button class="btn s p" data-a="release" data-x="${w.id}" type="button">투입</button>`:''}${w.st==='RELEASED'||w.st==='RUNNING'?`<button class="btn s" data-a="whold" data-x="${w.id}" type="button">${w.hold?'재개':'보류'}</button>`:''}</td></tr>`).join('')}
+  </tbody></table></div><p class="note">계획 상태 지시는 상세 일정계획에서 확정해야 이 목록에 나타납니다.</p></section>
+  <section class="blk"><h2>공정별 다음 작업 (Dispatch list)</h2><div class="scroll"><table class="stack"><thead><tr><th>공정</th><th>작업 중</th><th>다음 대기</th></tr></thead><tbody>
+  ${OPS.map((o,i)=>`<tr><td><b>${o.id}</b> ${o.name}</td><td>${S.eqs.filter(e=>e.oi===i).map(e=>e.unit?snLink(e.unit):'—').join(', ')}</td><td>${i?S.q[i].map(snLink).join(', ')||'—':(pickWO()?pickWO().id+' 다음 시리얼':'—')}</td></tr>`).join('')}
+  </tbody></table></div></section>
+  <section class="blk"><h2>디스패칭 이벤트</h2>${logHTML(10,'dispatching')}</section></div>`;
+};
+
+P.documents=()=>{
+  const bad=S.docs.filter(d=>d.st!=='EFFECTIVE');
+  const DS={EFFECTIVE:'<span class="tag ok">유효</span>',EXPIRED:'<span class="tag bad">유효기간 만료</span>'};
+  const PS={DRAFT:'개정 초안',REVIEW:'검토 중'};
+  return head('documents',bad.length?`${bad.map(d=>d.id).join(', ')} 문서가 유효하지 않아 ${S.interlock?'해당 공정 작업이 차단됩니다':'인터락이 꺼져 있어 작업은 계속되지만 기록상 위반입니다'}.`:`모든 문서가 유효합니다. 문서 인터락 ${S.interlock?'켜짐':'꺼짐'}.`)+`<div class="wrap">
+  <section class="blk"><h2>문서 대장<label class="row" style="margin-inline-start:auto;font-size:14px;font-weight:500"><input type="checkbox" data-a="lock" ${S.interlock?'checked':''} style="width:20px;height:20px"> 유효 SOP 없으면 작업 시작 차단(인터락)</label></h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>문서번호</th><th>제목</th><th>유형</th><th>공정</th><th>현행 Rev</th><th>상태</th><th>개정 진행</th><th>조치</th></tr></thead><tbody>
+  ${S.docs.map(d=>`<tr><td><b>${d.id}</b></td><td>${esc(d.title)}</td><td>${d.type}</td><td>${d.op}</td><td>${d.rev}</td><td>${DS[d.st]}</td><td>${d.pend?`<span class="tag warn">Rev ${d.pend.rev} ${PS[d.pend.stage]}</span>`:'—'}</td>
+  <td class="row">${d.st==='EXPIRED'?`<button class="btn s p" data-a="renew" data-x="${d.id}" type="button">유효성 재승인</button>`:''}${d.pend?`<button class="btn s p" data-a="adv" data-x="${d.id}" type="button">${d.pend.stage==='DRAFT'?'검토 요청':'승인·배포'}</button>`:`<button class="btn s" data-a="rev" data-x="${d.id}" type="button">개정 요청</button>`}</td></tr>`).join('')}
+  </tbody></table></div><p class="note">승인·배포 시 새 Rev가 즉시 유효해지고, 그 뒤 작업 시작한 제품부터 이력에 새 Rev가 기록됩니다.</p></section>
+  <section class="blk"><h2>문서 이벤트</h2>${logHTML(10,'documents')}</section></div>`;
+};
+
+P['data-collection']=()=>{
+  return head('data-collection',`설비 ${S.eqs.length}대에서 상태·카운터·공정값 태그 ${S.eqs.length*4}개를 수집 중이며, 이벤트 메시지 ${S.msgs.length}건이 버퍼에 있습니다.`)+`<div class="wrap">
+  <section class="blk"><h2>수집 구조 <small>이 PoC는 아래 흐름을 브라우저 안에서 모사합니다</small></h2><div class="arch">
+   <div><b>PLC·센서</b>설비 상태 비트, 카운터, 아날로그 공정값</div><div><b>엣지 게이트웨이</b>프로토콜 변환(Modbus·MC·S7 → OPC UA), 버퍼링</div>
+   <div><b>메시지 브로커</b>MQTT 토픽 plantA/lineA/OP/설비/…</div><div><b>MES 수집 서비스</b>이벤트 저장, 상태 판정, 실적 집계</div><div><b>MES 기능</b>품질 SPC · 보전 · 성과 · 추적</div></div></section>
+  <section class="blk"><h2>실시간 태그</h2><div class="scroll"><table><thead><tr><th>태그 경로</th><th>상태</th><th class="n">생산 카운터</th><th class="n">불량 카운터</th><th class="n">공정값</th><th>품질</th></tr></thead><tbody>
+  ${S.eqs.map(e=>{const o=OPS[e.oi];return `<tr><td><code>plantA/lineA/${e.op}/${e.id}</code></td><td>${st(e.status)}</td><td class="n">${e.good+e.ng}</td><td class="n">${e.ng}</td><td class="n">${o.p?`${e.pv} ${o.p.u}`:'—'}</td><td><span class="tag ok">Good</span></td></tr>`}).join('')}
+  </tbody></table></div></section>
+  <section class="blk"><h2>이벤트 메시지 스트림 <small>최근 60건 · 최신이 위</small></h2>
+  <div class="msg">${S.msgs.map(m=>`<div><span class="mut">${fmtT(m.t)}</span> ${esc(m.topic)} ${esc(JSON.stringify(m.payload))}</div>`).join('')||'<div class="mut">가동을 시작하면 메시지가 흐릅니다.</div>'}</div></section></div>`;
+};
+
+P.labor=()=>{
+  const abs=S.workers.filter(w=>!w.present),nw=S.eqs.filter(e=>!workerOK(e)),un=S.eqs.filter(e=>e.worker&&workerOK(e)&&!skilled(e));
+  const spare=S.workers.filter(w=>w.present&&!S.eqs.some(e=>e.worker===w.id));
+  return head('labor',nw.length?`${nw.map(e=>e.id).join(', ')} 설비에 가용 작업자가 없습니다. 대기 인력 ${spare.map(w=>w.name).join(', ')||'없음'}을 배치하세요.`:un.length?`${un.map(e=>e.id).join(', ')}에 미자격자가 배치되어 사이클타임 +20%, 불량 위험이 커졌습니다.`:`출근 ${S.workers.length-abs.length}/${S.workers.length}명 · 전 설비 자격자 배치 완료.`)+`<div class="wrap">
+  <section class="blk"><h2>작업자 배치</h2><div class="scroll"><table class="stack"><thead><tr><th>작업자</th><th>보유 자격</th><th>배치 설비</th><th>출근</th><th class="n">가동 시간</th><th class="n">처리 수량</th></tr></thead><tbody>
+  ${S.workers.map(w=>{const e=S.eqs.find(x=>x.worker===w.id);return `<tr><td><b>${w.id}</b> ${esc(w.name)}</td><td>${w.sk.map(s=>`<span class="chip">${s}</span>`).join('')}</td>
+  <td><select class="in" data-a="assign" data-x="${w.id}" aria-label="${esc(w.name)} 배치"><option value="">대기 인력</option>${S.eqs.map(x=>`<option value="${x.id}"${e===x?' selected':''}>${x.id} ${x.op}${w.sk.includes(x.op)?'':' (미자격)'}</option>`).join('')}</select>${e&&!w.sk.includes(e.op)?' <span class="tag bad">미자격</span>':''}</td>
+  <td><input type="checkbox" data-a="present" data-x="${w.id}" ${w.present?'checked':''} style="width:20px;height:20px" aria-label="출근"></td><td class="n">${Math.floor(w.min/60)}시간 ${w.min%60}분</td><td class="n">${w.out}</td></tr>`}).join('')}
+  </tbody></table></div></section>
+  <section class="blk"><h2>숙련도 매트릭스 <small>● 자격 보유 · 파란 칸은 현재 배치</small></h2><div class="scroll"><table class="mx"><thead><tr><th>작업자</th>${OPS.map(o=>`<th>${o.id}</th>`).join('')}<th>자격 수</th></tr></thead><tbody>
+  ${S.workers.map(w=>{const e=S.eqs.find(x=>x.worker===w.id);return `<tr><td style="text-align:start">${esc(w.name)}</td>${OPS.map(o=>`<td class="${w.sk.includes(o.id)?'y':''}" ${e&&e.op===o.id?'style="background:var(--accbg)"':''}>${w.sk.includes(o.id)?'●':'·'}</td>`).join('')}<td>${w.sk.length}</td></tr>`}).join('')}
+  <tr><td style="text-align:start"><b>공정별 자격자</b></td>${OPS.map(o=>{const n=S.workers.filter(w=>w.sk.includes(o.id)).length;return `<td style="${n<3?'color:var(--bad);font-weight:700':''}">${n}</td>`}).join('')}<td></td></tr>
+  </tbody></table></div><p class="note">자격자 2명 이하 공정(붉은 숫자)은 결근 한 명에 라인이 멈출 수 있는 다기능공 육성 대상입니다.</p></section></div>`;
+};
+
+function spcSVG(e){
+  const o=OPS[e.oi],v=e.vals,W=640,H=230,L=46,R=10,T=14,B=26;
+  if(!o.p)return '<p class="note">공정변수가 없는 공정입니다.</p>';
+  if(v.length<3)return '<p class="note">측정값이 쌓이면 관리도가 그려집니다. 라인을 가동하세요.</p>';
+  const xs=v.map(p=>p.v),mean=xs.reduce((a,b)=>a+b,0)/xs.length,sd=Math.sqrt(xs.reduce((a,b)=>a+(b-mean)**2,0)/(xs.length-1))||o.p.tol/6;
+  const base=xs.slice(0,Math.min(25,xs.length)),bm=base.reduce((a,b)=>a+b,0)/base.length,mr=base.slice(1).map((x,i)=>Math.abs(x-base[i])),bs=(mr.reduce((a,b)=>a+b,0)/Math.max(1,mr.length))/1.128||o.p.tol/6;
+  const ucl=bm+3*bs,lcl=bm-3*bs,usl=o.p.nom+o.p.tol,lsl=o.p.nom-o.p.tol;
+  const lo=Math.min(lsl,lcl,...xs)-o.p.tol*0.15,hi=Math.max(usl,ucl,...xs)+o.p.tol*0.15;
+  const Y=y=>T+(hi-y)/(hi-lo)*(H-T-B),Xp=i=>L+i/(Math.max(1,v.length-1))*(W-L-R);
+  const ln=(y,c,lab,dash)=>`<line x1="${L}" x2="${W-R}" y1="${Y(y)}" y2="${Y(y)}" stroke="${c}" stroke-width="1.5" ${dash?'stroke-dasharray="5 4"':''}/><text x="${L-4}" y="${Y(y)+4}" text-anchor="end" font-size="11" fill="${c}">${lab}</text>`;
+  return `<svg class="spc" viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.p.n} 관리도">
+  ${ln(usl,'var(--bad)','USL')}${ln(lsl,'var(--bad)','LSL')}${ln(ucl,'var(--warn)','UCL',1)}${ln(lcl,'var(--warn)','LCL',1)}${ln(o.p.nom,'var(--mut)','기준',1)}
+  <polyline fill="none" stroke="var(--acc)" stroke-width="1.6" points="${v.map((p,i)=>Xp(i).toFixed(1)+','+Y(p.v).toFixed(1)).join(' ')}"/>
+  ${v.map((p,i)=>`<circle cx="${Xp(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.2" fill="${p.v>usl||p.v<lsl?'var(--bad)':p.v>ucl||p.v<lcl?'var(--warn)':'var(--acc)'}"/>`).join('')}
+  <text x="${L}" y="${H-6}" font-size="11" fill="var(--mut)">${fmtT(v[0].t)}</text><text x="${W-R}" y="${H-6}" font-size="11" text-anchor="end" fill="var(--mut)">${fmtT(v[v.length-1].t)} · n=${v.length} · 평균 ${mean.toFixed(o.p.d+1)} · σ ${sd.toFixed(o.p.d+2)}</text></svg>
+  <p class="note">USL/LSL은 설계 규격(${o.p.nom}±${o.p.tol}${o.p.u}), UCL/LCL은 초기 25점의 이동범위(MR)로 추정한 ±3σ 관리한계입니다. 주황 점은 규격 안이지만 공정이 평소와 달라졌다는 신호입니다.</p>`;
+}
+P.quality=()=>{
+  const k=kpis(),open=S.ncrs.filter(n=>n.st==='OPEN'),e=eqById(ui.spc)||S.eqs[1];
+  const byOp=OPS.map((o,i)=>{const es=S.eqs.filter(x=>x.oi===i),g=es.reduce((s,x)=>s+x.good,0),n=es.reduce((s,x)=>s+x.ng,0);return {o,r:g+n?n/(g+n):0,n}});
+  const mr=Math.max(...byOp.map(b=>b.r),0.02);
+  return head('quality',open.length?`미결 부적합 ${open.length}건 — 가장 많은 유형은 ${Object.entries(open.reduce((a,n)=>(a[n.code]=(a[n.code]||0)+1,a),{})).sort((a,b)=>b[1]-a[1])[0][0]}입니다.`:`미결 부적합이 없습니다. 직행률 ${pct(k.fpy)}.`)+`<div class="wrap">
+  <div class="g2"><section class="blk"><h2>SPC 관리도 <select class="in" data-a="spc" aria-label="설비 선택" style="margin-inline-start:auto">${S.eqs.filter(x=>OPS[x.oi].p).map(x=>`<option value="${x.id}"${x===e?' selected':''}>${x.id} · ${OPS[x.oi].p.n}</option>`).join('')}</select></h2>${spcSVG(e)}</section>
+  <section class="blk"><h2>공정별 불량률</h2>${byOp.filter(b=>b.o.p).map(b=>`<div class="row" style="margin-bottom:8px"><span style="width:130px">${b.o.id} ${b.o.name}</span><div style="flex:1">${bar(b.r/mr,b.r>0.03?'bad':'warn')}</div><span style="width:90px;text-align:end" class="mut">${pct(b.r)} (${b.n})</span></div>`).join('')}
+  <p class="note">EOL 검사(OP70) 불량은 앞 공정에서 걸러지지 않은 문제입니다. 자재 Lot 불량은 여기서만 드러납니다.</p></section></div>
+  <section class="blk"><h2>부적합(NCR) 처리 ${open.length?`<button class="btn s" data-a="rwall" type="button" style="margin-inline-start:auto">미결 전체 재작업</button>`:''}</h2><div class="scroll"><table class="stack"><thead><tr><th>NCR</th><th>시리얼</th><th>공정·설비</th><th>불량 유형</th><th class="n">측정값</th><th>발생</th><th>처리</th></tr></thead><tbody>
+  ${S.ncrs.slice(0,40).map(n=>`<tr><td>${n.id}</td><td>${snLink(n.sn)}</td><td>${n.op} · ${n.eq}</td><td>${n.code}</td><td class="n">${n.v??'—'}</td><td>${fmtT(n.t)}</td>
+  <td>${n.st==='OPEN'?`<span class="row"><button class="btn s p" data-a="rw" data-x="${n.id}" type="button">재작업</button><button class="btn s d" data-a="scrap" data-x="${n.id}" type="button">폐기</button></span>`:`<span class="tag${n.st==='SCRAP'?' bad':' ok'}">${n.st==='SCRAP'?'폐기':'재작업 투입'}</span>`}</td></tr>`).join('')||'<tr><td colspan="7" class="note">부적합이 없습니다.</td></tr>'}
+  </tbody></table></div><p class="note">재작업하면 불량이 난 공정 버퍼 맨 앞으로 되돌아갑니다. EOL 불량이고 불량 Lot 부품이 들어 있으면 컴프레서를 교체한 뒤 재검사합니다. 폐기하면 같은 지시에서 대체품을 다시 투입합니다.</p></section></div>`;
+};
+
+P.process=()=>{
+  const dr=S.eqs.filter(e=>{const o=OPS[e.oi];return o.p&&Math.abs(e.drift)>o.p.tol*0.2});
+  return head('process',dr.length?`${dr.map(e=>e.id+' '+OPS[e.oi].p.n).join(', ')} 값이 기준에서 벗어나는 중입니다. 레시피를 보정하세요.`:'모든 공정변수가 기준 범위 안에서 안정적입니다.')+`<section class="hero"><div class="wrap"><h2>라우팅 실행 현황</h2>${flowHTML()}</div></section><div class="wrap">
+  <section class="blk"><h2>공정 조건(레시피) 감시</h2><div class="scroll"><table class="stack"><thead><tr><th>설비</th><th>공정변수</th><th>기준 ± 허용</th><th class="n">현재값</th><th>기준 대비 위치</th><th>조치</th></tr></thead><tbody>
+  ${S.eqs.filter(e=>OPS[e.oi].p).map(e=>{const p=OPS[e.oi].p,dev=(e.pv-p.nom)/p.tol,cls=Math.abs(dev)>1?'bad':Math.abs(dev)>0.45?'warn':'ok';
+  return `<tr><td><b>${e.id}</b> ${e.name}</td><td>${p.n}</td><td>${p.nom} ± ${p.tol} ${p.u}</td><td class="n" style="color:var(--${cls==='ok'?'ink':cls})">${e.pv} ${p.u}</td>
+  <td style="min-width:150px"><div class="bar ${cls}" style="background:var(--line)"><i style="left:${(50+Math.max(-1.2,Math.min(1.2,dev))*40-1.5).toFixed(1)}%;width:3%"></i></div><small class="mut">편차 ${(dev*100).toFixed(0)}% of 허용${e.dr?' · 드리프트 진행 중':''}</small></td>
+  <td>${Math.abs(e.drift)>0.0001||e.dr?`<button class="btn s p" data-a="fix" data-x="${e.id}" type="button">레시피 보정</button>`:'<span class="tag ok">정상</span>'}</td></tr>`}).join('')}
+  </tbody></table></div></section>
+  <section class="blk"><h2>모델별 라우팅 · 사이클타임(분)</h2><div class="scroll"><table><thead><tr><th>공정</th><th class="n">설비 수</th><th>셋업</th>${Object.keys(CONFIG.products).map(m=>`<th class="n">${m}</th>`).join('')}<th>자재 투입</th></tr></thead><tbody>
+  ${OPS.map(o=>`<tr><td><b>${o.id}</b> ${o.name}</td><td class="n">${o.eq.length}</td><td>${o.setup?o.setup+'분':'—'}</td>${Object.keys(CONFIG.products).map(m=>{const v=o.ct*F(m),eff=v/o.eq.length,b=eff>=rate(m)-0.001;return `<td class="n"${b?' style="color:var(--bad);font-weight:700"':''}>${v.toFixed(1)}${o.eq.length>1?` <small class="mut">(${eff.toFixed(1)})</small>`:''}</td>`}).join('')}<td>${o.mat?CONFIG.mats[o.mat]:'—'}</td></tr>`).join('')}
+  <tr><td><b>라인 택트(병목)</b></td><td></td><td></td>${Object.keys(CONFIG.products).map(m=>`<td class="n"><b>${rate(m).toFixed(2)}</b></td>`).join('')}<td></td></tr>
+  </tbody></table></div><p class="note">붉은 값이 병목 공정입니다. 괄호는 병렬 설비를 고려한 실효 사이클타임입니다.</p></section>
+  <section class="blk"><h2>공정 이벤트</h2>${logHTML(10,'process')}</section></div>`;
+};
+
+P.maintenance=()=>{
+  const st2=e=>{const bm=S.mos.filter(m=>m.eq===e.id&&m.type==='BM'),cl=bm.filter(m=>m.e!=null);return {n:bm.length,mtbf:bm.length?e.run/bm.length:null,mttr:cl.length?cl.reduce((s,m)=>s+m.e-m.s,0)/cl.length:null}};
+  const over=S.eqs.filter(e=>e.rsp>CONFIG.pmInt),dn=S.eqs.filter(e=>e.status==='DOWN');
+  return head('maintenance',dn.length?`${dn.map(e=>e.id).join(', ')} 수리 중입니다.`:over.length?`${over.map(e=>e.id).join(', ')} 설비가 PM 주기(${CONFIG.pmInt}분)를 넘겨 고장 확률이 3배입니다.`:'모든 설비가 PM 주기 안에 있습니다.')+`<div class="wrap">
+  <section class="blk"><h2>설비 신뢰성</h2><div class="scroll"><table class="stack"><thead><tr><th>설비</th><th>상태</th><th>PM 후 누적 가동</th><th class="n">고장</th><th class="n">MTBF</th><th class="n">MTTR</th><th>조치</th></tr></thead><tbody>
+  ${S.eqs.map(e=>{const s=st2(e),r=e.rsp/CONFIG.pmInt;return `<tr><td><b>${e.id}</b> ${e.name}</td><td>${st(e.status)}</td><td style="min-width:150px">${bar(Math.min(1,r),r>1?'bad':r>0.8?'warn':'ok')}<small class="mut">${e.rsp} / ${CONFIG.pmInt}분${r>1?' · 초과':''}</small></td><td class="n">${s.n}</td><td class="n">${s.mtbf?Math.round(s.mtbf)+'분':'–'}</td><td class="n">${s.mttr?Math.round(s.mttr)+'분':'–'}</td>
+  <td>${e.status==='PM'?'<span class="tag warn">PM 중</span>':e.pmReq?'<span class="tag acc">PM 예약됨</span>':`<button class="btn s" data-a="pm" data-x="${e.id}" type="button">PM 실시</button>`}</td></tr>`}).join('')}
+  </tbody></table></div><p class="note">PM 실시를 누르면 현재 작업이 끝난 뒤 ${CONFIG.pmDur}분간 정지합니다. 셋업·투입 공백 시간에 맞추면 생산 손실이 줄어듭니다.</p></section>
+  <section class="blk"><h2>보전 작업지시</h2><div class="scroll"><table class="stack"><thead><tr><th>번호</th><th>설비</th><th>유형</th><th>원인</th><th>시작</th><th>완료</th><th class="n">소요</th></tr></thead><tbody>
+  ${S.mos.slice(0,30).map(m=>`<tr><td>${m.id}</td><td>${m.eq}</td><td><span class="tag ${m.type==='BM'?'bad':'acc'}">${m.type==='BM'?'고장(BM)':'예방(PM)'}</span></td><td>${m.cause}</td><td>${fmtT(m.s)}</td><td>${m.e!=null?fmtT(m.e):'<span class="tag warn">진행 중</span>'}</td><td class="n">${m.e!=null?(m.e-m.s)+'분':'–'}</td></tr>`).join('')||'<tr><td colspan="7" class="note">보전 이력이 없습니다.</td></tr>'}
+  </tbody></table></div></section></div>`;
+};
+
+P.genealogy=()=>{
+  const q=ui.qr.trim().toUpperCase(),u=S.units[q],lot=lotById(q);let res='';
+  if(u){
+    const ev=[];u.hist.forEach(h=>ev.push({t:h.e,h}));u.parts.forEach(p=>ev.push({t:p.t,p}));
+    res=`<div class="g2"><div><h3 style="font-size:18px">${u.sn} <span class="tag ${u.st==='DONE'?'ok':u.st==='HOLD'?'bad':u.st==='SCRAP'?'bad':'acc'}">${({WIP:'재공',DONE:'완료·출하대기',HOLD:'부적합 보류',SCRAP:'폐기'})[u.st]}</span></h3>
+    <p class="mut">${u.m} ${CONFIG.products[u.m].name} · 지시 ${u.wo} · 투입 ${fmtT(u.s)}${u.end?' · 완료 '+fmtT(u.end)+' · 리드타임 '+(u.end-u.s)+'분':''} · 현재 위치 ${esc(u.loc)}</p>
+    <h3 style="font-size:15px;margin:14px 0 6px">투입 부품 (자재 Lot)</h3>${u.parts.map(p=>`<div class="row" style="margin-bottom:4px"><span class="chip">${CONFIG.mats[p.k]}</span><a href="#genealogy" data-a="trace" data-x="${p.lot}">${p.lot}</a><span class="mut">${p.op} · ${fmtT(p.t)}${p.rep?' · 재작업 교체':''}</span>${lotById(p.lot)?.bad?'<span class="tag bad">불량 Lot</span>':''}</div>`).join('')||'<p class="note">아직 투입된 핵심 부품이 없습니다.</p>'}</div>
+    <div><h3 style="font-size:15px;margin-bottom:8px">공정 이력</h3><ul class="tl">${u.hist.map(h=>{const o=opById(h.op),w=wk(h.w);return `<li class="${h.ok?'':'ng'}${h.rw?' rw':''}"><b>${h.op} ${o.name}</b> ${h.ok?'<span class="tag ok">OK</span>':'<span class="tag bad">NG</span>'}<p>${h.eq} · ${w?esc(w.name):'—'} · SOP Rev ${h.sop} · ${fmtT(h.s)}–${fmtT(h.e)}${h.v!=null?` · ${o.p.n} ${h.v}${o.p.u}`:''}</p></li>`}).join('')}${u.cur?`<li class="rw"><b>${esc(u.loc)} 작업 중</b><p>${fmtT(u.cur.s)} 시작 · SOP Rev ${u.cur.sop}</p></li>`:''}</ul></div></div>`;
+  }else if(lot){
+    const us=Object.values(S.units).filter(x=>x.parts.some(p=>p.lot===lot.id)),c={};us.forEach(x=>c[x.st]=(c[x.st]||0)+1);
+    res=`<h3 style="font-size:18px">${lot.id} <span class="tag">${CONFIG.mats[lot.k]} · ${lot.sup}</span> ${lot.bad?'<span class="tag bad">불량 판정</span>':''} ${lot.hold?'<span class="tag bad">보류</span>':''}</h3>
+    <p>이 Lot이 들어간 제품 <b>${us.length}대</b> — 완료·출하대기 ${c.DONE||0} · 재공 ${c.WIP||0} · 보류 ${c.HOLD||0} · 폐기 ${c.SCRAP||0}. 잔량 ${lot.qty}개.</p>
+    <div class="row" style="margin:8px 0 12px"><button class="btn${lot.hold?'':' p'}" data-a="hold" data-x="${lot.id}" type="button">${lot.hold?'Lot 보류 해제':'잔량 Lot 보류(추가 투입 차단)'}</button></div>
+    <div class="row">${us.map(x=>`<span class="chip">${snLink(x.sn)} <small class="mut">${({WIP:'재공',DONE:'완료',HOLD:'보류',SCRAP:'폐기'})[x.st]}</small></span>`).join('')||'<p class="note">아직 투입된 제품이 없습니다.</p>'}</div>`;
+  }else if(q)res=`<p class="note">"${esc(q)}"에 해당하는 시리얼이나 Lot이 없습니다.</p>`;
+  const recent=S.order.slice(-12).reverse();
+  return head('genealogy',`시리얼 ${S.order.length}대와 자재 Lot ${S.lots.length}개의 계보를 추적할 수 있습니다. 시리얼로 정추적, Lot으로 역추적하세요.`)+`<div class="wrap">
+  <section class="blk"><form class="row" id="trform"><input class="in" name="q" value="${esc(ui.q)}" placeholder="시리얼(FR600-00001) 또는 Lot(CP-2612-01)" style="flex:1 1 260px" aria-label="추적 검색"><button class="btn p" type="submit">추적</button></form>
+  <div class="row" style="margin-top:10px"><span class="note">최근 시리얼</span>${recent.map(s=>`<a class="chip" href="#genealogy" data-a="trace" data-x="${s}">${s}</a>`).join('')}</div>
+  <div class="row" style="margin-top:6px"><span class="note">자재 Lot</span>${S.lots.map(l=>`<a class="chip" href="#genealogy" data-a="trace" data-x="${l.id}">${l.id}</a>`).join('')}</div></section>
+  <section class="blk">${res||'<p class="note">위에서 시리얼이나 Lot을 선택하세요.</p>'}</section></div>`;
+};
+
+P.performance=()=>{
+  const k=kpis(),hrs=Math.floor(S.t/60)+1,from=Math.max(0,hrs-12),hb=[];
+  for(let h=from;h<hrs;h++)hb.push({h,n:S.outT.filter(t=>t>h*60&&t<=(h+1)*60).length});
+  const tgt=Math.round(60/rate('RF-600')),mx=Math.max(tgt+2,...hb.map(b=>b.n));
+  const cols={run:'var(--ok)',setup:'var(--warn)',down:'var(--bad)',pm:'#e8a33d',blocked:'var(--blk)',idle:'#a6abbd'};
+  const lab={run:'가동',setup:'셋업',down:'고장',pm:'PM',blocked:'막힘',idle:'대기·결품·인력'};
+  const ot=S.wos.filter(w=>w.st==='DONE'),ontime=ot.filter(w=>w.end<=w.due).length;
+  return head('performance',S.t?`설비 평균 OEE ${pct(k.oee)}, 직행률 ${pct(k.fpy)}, 납기 준수 ${ot.length?ontime+'/'+ot.length+'건':'집계 전'}. 손실이 가장 큰 설비는 ${(S.eqs.slice().sort((a,b)=>(oee(a).O??1)-(oee(b).O??1))[0]||{}).id}입니다.`:'가동을 시작하면 실적이 집계됩니다.')+`<div class="wrap">
+  <div class="kpis"><div class="kpi"><span>누적 생산</span><b>${k.out}</b><small>대</small></div><div class="kpi"><span>설비 평균 OEE</span><b>${pct(k.oee)}</b></div><div class="kpi"><span>직행률 FPY</span><b>${pct(k.fpy)}</b></div><div class="kpi"><span>평균 리드타임</span><b>${k.lt?Math.round(k.lt)+'분':'–'}</b><small>투입→포장</small></div><div class="kpi"><span>납기 준수</span><b>${ot.length?ontime+'/'+ot.length:'–'}</b><small>완료 지시</small></div></div>
+  <section class="blk"><h2>시간대별 생산 실적 <small>점선 = RF-600 기준 시간당 목표 ${tgt}대</small></h2>
+  <div class="hb"><span class="tg" style="bottom:${(tgt/mx*100).toFixed(1)}%"></span>${hb.map(b=>`<div><b>${b.n}</b><i style="height:${(b.n/mx*100).toFixed(1)}%;${b.n<tgt?'background:var(--warn)':''}"></i></div>`).join('')}</div>
+  <div class="hbl">${hb.map(b=>`<span>${fmtT(b.h*60).slice(-5,-3)}시</span>`).join('')}</div></section>
+  <section class="blk"><h2>설비별 OEE</h2><div class="scroll"><table class="stack"><thead><tr><th>설비</th><th class="n">시간가동률</th><th class="n">성능가동률</th><th class="n">양품률</th><th>OEE</th></tr></thead><tbody>
+  ${S.eqs.map(e=>{const r=oee(e);return `<tr><td><b>${e.id}</b> ${e.op}</td><td class="n">${pct(r.A)}</td><td class="n">${pct(r.P)}</td><td class="n">${pct(r.Q)}</td><td style="min-width:150px">${bar(r.O,r.O==null?'':r.O<0.6?'bad':r.O<0.8?'warn':'ok')}<small class="mut">${pct(r.O)}</small></td></tr>`}).join('')}
+  </tbody></table></div><p class="note">시간가동률 = 가동/(가동+셋업+고장), 성능가동률 = 이론 CT×생산수/가동시간, 양품률 = 양품/전체. 결품·인력 부족 대기는 OEE 밖의 '라인 손실'로 아래 그래프에서 봅니다.</p></section>
+  <section class="blk"><h2>설비 시간 구성 <small>${Object.entries(lab).map(([k2,v])=>`<span class="st" style="--c:${cols[k2]}">${v}</span>`).join(' ')}</small></h2>
+  ${S.eqs.map(e=>{const tot=Math.max(1,e.run+e.setup+e.down+e.pm+e.blocked+e.idle);return `<div class="row" style="margin-bottom:7px"><span style="width:70px"><b>${e.id}</b></span><div class="stackbar" style="flex:1">${Object.keys(cols).map(k2=>`<i style="width:${(e[k2]/tot*100).toFixed(2)}%;background:${cols[k2]}" title="${lab[k2]} ${e[k2]}분"></i>`).join('')}</div></div>`}).join('')}</section></div>`;
+};
+
+const SC=[
+ {id:'rush',t:'긴급 오더 투입',d:'고객 긴급 요청으로 RF-320 12대, 2시간 납기 지시가 들어옵니다.',steps:['시나리오 실행','상세 일정계획에서 규칙별 지연 건수 비교','우선순위 규칙으로 확정 → 작업지시 발행에서 투입'],m:['scheduling','dispatching','performance']},
+ {id:'drift',t:'발포기 온도 드리프트',d:'FM-201 발포 온도가 분당 0.04℃씩 올라갑니다. 약 1시간 뒤 규격을 벗어납니다.',steps:['데이터 수집에서 FM-201 공정값 변화 확인','품질 관리 SPC에서 UCL 이탈(주황) 시점 확인','공정 관리에서 레시피 보정, 생긴 NCR 처리'],m:['data-collection','quality','process']},
+ {id:'badlot',t:'컴프레서 Lot 불량',d:'현재 사용 중인 컴프레서 Lot에 숨은 결함이 있습니다. EOL 검사에서만 드러납니다.',steps:['품질 관리에서 D70 냉력 미달 증가 확인','NCR 시리얼을 추적해 공통 Lot 찾기','Lot 역추적으로 영향 제품 파악 후 Lot 보류'],m:['quality','genealogy','resource']},
+ {id:'absent',t:'작업자 결근',d:'진공 스테이션 담당 정민서가 결근합니다. VC-401이 멈추고 앞 공정이 막힙니다.',steps:['라인 개요에서 막힘 전파 관찰','인력 관리 숙련도 매트릭스에서 OP40 자격자 찾기','대기 인력 배치(미자격자 배치 시 결과도 비교)'],m:['labor','resource','performance']},
+ {id:'break',t:'진공 설비 고장',d:'VC-401이 40분간 고장 납니다. 단일 설비 공정이라 라인 전체가 영향을 받습니다.',steps:['설비 보전에서 보전 작업지시 자동 생성 확인','라인 개요에서 버퍼 포화와 막힘 확인','성과 분석에서 OEE·시간 구성 변화 확인'],m:['maintenance','performance','scheduling']},
+ {id:'sop',t:'SOP 유효기간 만료',d:'냉매 주입 SOP-OP50이 만료됩니다. 문서 인터락이 켜져 있으면 OP50이 정지합니다.',steps:['라인 개요에서 OP50 "문서 미승인" 확인','문서 관리에서 재승인 또는 개정 승인','제품 이력에서 적용 SOP Rev 확인'],m:['documents','process','genealogy']},
+ {id:'door',t:'도어 자재 결품',d:'도어 Assy 재고가 3개만 남습니다. 입고 지연 상황입니다.',steps:['자원 할당에서 소진 예상 시간 확인','OP60 결품 정지 후 앞 공정 막힘 관찰','입고 처리 후 회복 시간 측정'],m:['resource','dispatching','performance']}
+];
+function runSC(id){
+  const s=SC.find(x=>x.id===id);
+  if(id==='rush'){S.woN++;const w={id:'WO-1212-'+String(S.woN).padStart(3,'0'),m:'RF-320',qty:12,due:S.t+120,pri:1,st:'PLANNED',seq:0,started:0,done:0,scrap:0,hold:false,cr:S.woN};S.wos.push(w);addLog('warn',`긴급 오더 ${w.id} 접수 (RF-320 12대, 납기 ${fmtT(w.due)}) — 상세 일정계획에서 재스케줄링 필요`,'scheduling')}
+  if(id==='drift'){const e=eqById('FM-201');e.dr=0.04;addLog('warn','FM-201 발포 온도 센서 값 상승 시작(히터 제어 이상)','data-collection')}
+  if(id==='badlot'){const l=pickLot('COMP');if(l){l.bad=true;addLog('info','협력사 품질 이슈 발생 — 현장은 아직 모릅니다. EOL 검사 결과를 지켜보세요.','quality')}}
+  if(id==='absent'){const w=wk('W05');w.present=false;addLog('bad','정민서(W05) 결근 — VC-401 작업자 부재','labor')}
+  if(id==='break'){const e=eqById('VC-401');if(e.status!=='DOWN'){fail(e,'진공 펌프 과열');e.rep=40}}
+  if(id==='sop'){const d=S.docs.find(x=>x.id==='SOP-OP50');d.st='EXPIRED';addLog('bad','SOP-OP50 유효기간 만료'+(S.interlock?' — 인터락으로 OP50 작업 차단':''),'documents')}
+  if(id==='door'){let left=3;S.lots.filter(l=>l.k==='DOOR').forEach(l=>{const k=Math.min(l.qty,left);left-=k;l.qty=k});addLog('warn','도어 Assy 입고 지연 — 가용 재고 3개','resource')}
+  addLog('info',`[교육 시나리오] ${s.t} 실행`,'scenarios');
+  if(!S.running)setRun(true);
+}
+P.scenarios=()=>head('scenarios','시나리오를 실행하면 라인이 자동으로 가동됩니다. 여러 개를 겹쳐 실행해 연쇄 영향을 볼 수도 있습니다.')+`<div class="wrap"><section class="blk"><div class="scs">
+  ${SC.map((s,i)=>`<div class="sc"><span class="tn" style="font:700 12px Inter;color:var(--acc)">시나리오 ${i+1}</span><h3>${s.t}</h3><p style="margin:0">${s.d}</p><ol>${s.steps.map(x=>`<li>${x}</li>`).join('')}</ol>
+  <div>${s.m.map(k=>{const n=MODS.find(x=>x[0]===k);return `<a class="chip" href="#${k}">${n[1]}. ${n[2]}</a>`}).join('')}</div><button class="btn p" data-a="sc" data-x="${s.id}" type="button" style="margin-top:auto">실행</button></div>`).join('')}
+  </div></section><section class="blk"><h2>시나리오 기록</h2>${logHTML(15,'scenarios')}</section></div>`;
+
+/* ---------- 렌더 루프 ---------- */
+function renderNav(){
+  const a=alerts();
+  $('#nav').innerHTML=MODS.map(([k,no,ko],i)=>`${i===1?'<div class="grp">MESA-11 기능</div>':i===12?'<div class="grp">실습</div>':''}<a href="#${k}" class="${k===cur?'on':''}"><span>${no}</span>${ko}${a[k]?'<i aria-label="조치 필요"></i>':''}</a>`).join('');
+}
+function renderTop(){
+  $('#clock').innerHTML=`${fmtT(S.t)}<small>${S.running?'가동 중':'정지'} · 경과 ${Math.floor(S.t/60)}시간 ${S.t%60}분</small>`;
+  const r=$('#run');r.textContent=S.running?'⏸ 정지':'▶ 가동';r.classList.toggle('on',!!S.running);
+  $('#speed').value=String(S.speed);$('#plant').textContent=CONFIG.plant;
+}
+function render(force){
+  renderTop();renderNav();
+  const ae=document.activeElement;
+  if(!force&&ae&&$('#main').contains(ae)&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))return;
+  $('#main').innerHTML=(P[cur]||P.overview)()+`<footer class="ft">교육용 가상 데이터입니다 · 공장 기준정보는 스크립트 상단 CONFIG에서 수정 · 상태는 이 브라우저에 자동 저장되며 '저장/불러오기'로 옮길 수 있습니다.</footer>`;
+}
+function setRun(on){
+  S.running=on;clearInterval(timer);
+  if(on){const per=Math.max(1,Math.round(S.speed/10));timer=setInterval(()=>{for(let k=0;k<per;k++)tick()},1000/Math.min(S.speed,10))}
+  dirty=true;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.v===1&&s.eqs){S=s;S.running=false;return true}}catch(e){}return false}
+function go(){const h=location.hash.slice(1);cur=P[h]?h:'overview';window.scrollTo(0,0);render(true)}
+
+/* ---------- 조작 ---------- */
+function act(a,x,el){
+  if(a==='edu'){ui.edu=!ui.edu}
+  else if(a==='rule'){S.rule=x}
+  else if(a==='confirm'){confirmPlan(S.rule)}
+  else if(a==='release'){const w=woById(x);if(w&&w.st==='SCHEDULED'){w.st='RELEASED';w.rel=S.t;addLog('info',`${w.id} 수동 투입`,'dispatching')}}
+  else if(a==='whold'){const w=woById(x);w.hold=!w.hold;addLog(w.hold?'warn':'info',`${w.id} ${w.hold?'보류':'재개'}`,'dispatching')}
+  else if(a==='rev'){const d=S.docs.find(y=>y.id===x);d.pend={rev:String.fromCharCode(d.rev.charCodeAt(0)+1),stage:'DRAFT'};addLog('info',`${d.id} Rev ${d.pend.rev} 개정 초안 작성`,'documents')}
+  else if(a==='adv'){const d=S.docs.find(y=>y.id===x);if(d.pend.stage==='DRAFT'){d.pend.stage='REVIEW';addLog('info',`${d.id} Rev ${d.pend.rev} 검토 요청`,'documents')}else{addLog('ok',`${d.id} Rev ${d.rev}→${d.pend.rev} 승인·현장 배포`,'documents');d.rev=d.pend.rev;d.st='EFFECTIVE';d.pend=null}}
+  else if(a==='renew'){const d=S.docs.find(y=>y.id===x);d.st='EFFECTIVE';addLog('ok',`${d.id} 유효성 재승인`,'documents')}
+  else if(a==='fix'){const e=eqById(x);e.drift=0;e.dr=0;e.pv=OPS[e.oi].p.nom;addLog('ok',`${e.id} 레시피 보정 — 공정값 기준 복귀`,'process')}
+  else if(a==='pm'){const e=eqById(x);if(!e.unit&&e.status!=='DOWN')startPM(e);else{e.pmReq=true;addLog('info',`${e.id} PM 예약 — 현재 작업 완료 후 시작`,'maintenance')}}
+  else if(a==='recv'){const n=S.lots.filter(l=>l.k===x).length+1,id=(x==='COMP'?'CP':'DR')+'-2612-'+pad(n);S.lots.push({id,k:x,sup:x==='COMP'?'협력사 B':'협력사 C',qty:60,init:60,bad:false,hold:false});addLog('ok',`${CONFIG.mats[x]} ${id} 60개 입고`,'resource')}
+  else if(a==='hold'){const l=lotById(x);l.hold=!l.hold;addLog(l.hold?'warn':'info',`${l.id} ${l.hold?'보류 — 추가 투입 차단':'보류 해제'}`,'resource')}
+  else if(a==='rw'||a==='scrap'){disp(x,a);}
+  else if(a==='rwall'){S.ncrs.filter(n=>n.st==='OPEN').forEach(n=>disp(n.id,'rw'))}
+  else if(a==='trace'){ui.q=x;ui.qr=x;if(cur!=='genealogy'){location.hash='genealogy';return}}
+  else if(a==='sc'){runSC(x)}
+  else return;
+  save();render(true);
+}
+function disp(id,how){
+  const n=S.ncrs.find(y=>y.id===id);if(!n||n.st!=='OPEN')return;const u=S.units[n.sn],i=OPS.findIndex(o=>o.id===n.op),w=woById(u.wo);
+  if(how==='scrap'){n.st='SCRAP';u.st='SCRAP';u.loc='폐기';if(w){w.scrap++;w.started--;if(w.st==='DONE')w.st='RUNNING'}addLog('warn',`${u.sn} 폐기 — ${w?w.id+' 대체품 재투입':''}`,'quality');return}
+  n.st='REWORK';u.st='WIP';
+  const bp=u.parts.find(p=>!p.removed&&lotById(p.lot)?.bad);
+  if(OPS[i].eol&&bp){const nl=S.lots.find(l=>l.k===bp.k&&l.qty>0&&!l.bad&&!l.hold);if(nl){nl.qty--;bp.removed=true;bp.op+=' (재작업 시 제거)';u.parts.push({k:bp.k,lot:nl.id,op:'재작업 교체',t:S.t,rep:true})}}
+  const last=u.hist[u.hist.length-1];if(last)last.rw=true;
+  S.q[i].unshift(u.sn);u.loc='버퍼 '+n.op+'(재작업)';addLog('info',`${u.sn} 재작업 — ${n.op} 재투입`,'quality');
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b||b.tagName==='SELECT'||b.type==='checkbox')return;
+  if(b.tagName==='A')e.preventDefault();
+  act(b.dataset.a,b.dataset.x,b);
+});
+document.addEventListener('change',e=>{
+  const t=e.target,a=t.dataset&&t.dataset.a;if(!a)return;
+  if(a==='spc')ui.spc=t.value;
+  if(a==='auto')S.auto=t.checked;
+  if(a==='lock'){S.interlock=t.checked;addLog('info',`문서 인터락 ${t.checked?'켜짐':'꺼짐'}`,'documents')}
+  if(a==='present'){const w=wk(t.dataset.x);w.present=t.checked;addLog(t.checked?'ok':'bad',`${w.name} ${t.checked?'출근 처리':'부재 처리'}`,'labor')}
+  if(a==='assign'){const w=wk(t.dataset.x),old=S.eqs.find(x=>x.worker===w.id),to=eqById(t.value);
+    if(old)old.worker=null;if(to){to.worker=w.id;addLog(w.sk.includes(to.op)?'ok':'warn',`${w.name} → ${to.id} 배치${w.sk.includes(to.op)?'':' (미자격 — 품질·속도 저하 위험)'}`,'labor')}else addLog('info',`${w.name} 대기 인력으로 전환`,'labor')}
+  t.blur();save();render(true);
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));
+  if(f.id==='woform'){S.woN++;const w={id:'WO-1212-'+String(S.woN).padStart(3,'0'),m:d.m,qty:Math.max(1,Math.min(200,+d.qty||1)),due:S.t+(+d.due)*60,pri:+d.pri,st:'PLANNED',seq:0,started:0,done:0,scrap:0,hold:false,cr:S.woN};S.wos.push(w);addLog('info',`${w.id} 신규 지시 접수 (${w.m} ${w.qty}대)`,'scheduling')}
+  if(f.id==='trform'){ui.q=d.q;ui.qr=d.q}
+  document.activeElement&&document.activeElement.blur();save();render(true);
+});
+$('#run').addEventListener('click',()=>{setRun(!S.running);render(true)});
+$('#speed').addEventListener('change',e=>{S.speed=+e.target.value;if(S.running)setRun(true);render(true)});
+$('#step').addEventListener('click',()=>{for(let k=0;k<10;k++)tick();render(true)});
+$('#reset').addEventListener('click',e=>{
+  if(!ui.armed){ui.armed=true;e.target.textContent='한 번 더 누르면 초기화';setTimeout(()=>{ui.armed=false;e.target.textContent='초기화'},3000);return}
+  ui.armed=false;e.target.textContent='초기화';setRun(false);init();save();render(true);
+});
+$('#io').addEventListener('click',()=>{
+  $('#modal').innerHTML=`<div class="modal"><div><h2 style="font-size:20px">저장 / 불러오기</h2><p class="note" style="margin:0">현재 공장 상태(지시·재공·이력·KPI)를 JSON으로 복사해 보관하거나, 붙여 넣어 같은 상태에서 교육을 다시 시작할 수 있습니다.</p>
+  <textarea id="iotext" aria-label="상태 JSON">${esc(JSON.stringify(S))}</textarea><p class="note" id="iomsg" style="margin:0"></p>
+  <div class="row"><button class="btn p" id="iocopy" type="button">복사</button><button class="btn" id="ioload" type="button">붙여 넣은 상태 불러오기</button><button class="btn" id="ioclose" type="button" style="margin-inline-start:auto">닫기</button></div></div></div>`;
+  $('#iocopy').onclick=()=>{navigator.clipboard.writeText($('#iotext').value).then(()=>$('#iomsg').textContent='복사했습니다.',()=>{$('#iotext').select();$('#iomsg').textContent='자동 복사가 막혀 있어 텍스트를 선택해 두었습니다. Ctrl/Cmd+C로 복사하세요.'})};
+  $('#ioload').onclick=()=>{try{const s=JSON.parse($('#iotext').value);if(s.v!==1||!s.eqs)throw 0;setRun(false);S=s;S.running=false;save();$('#modal').innerHTML='';render(true)}catch(err){$('#iomsg').textContent='올바른 상태 JSON이 아닙니다.'}};
+  $('#ioclose').onclick=()=>{$('#modal').innerHTML=''};
+});
+window.addEventListener('hashchange',go);
+
+if(!load())init();
+go();
+setInterval(()=>{if(dirty){dirty=false;render(false)}},400);
+}
+</script>
+</body>
+</html>
